@@ -22,8 +22,8 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const mode=$('cview').value,L=modelLen,ref=Math.abs(dir.y)>.99?new THREE.Vector3(0,0,1):UP.clone(),r0=new THREE.Vector3().crossVectors(dir,ref).normalize(),u0=new THREE.Vector3().crossVectors(r0,dir).normalize(),rr=$('stab').checked?0:roll,right=r0.clone().applyAxisAngle(dir,rr),upv=u0.clone().applyAxisAngle(dir,rr);
   let at,look,up;if(mode==='fwd'||mode==='back'){at=pos.clone().addScaledVector(right,bodyR*1.7).addScaledVector(dir,L*.8);look=mode==='fwd'?dir.clone():dir.clone().negate();up=upv;}
   else if(mode==='side'){at=pos.clone().addScaledVector(right,bodyR+.01).addScaledVector(dir,L*.7);look=right.clone();up=dir.clone();}
-  else{const sg=mode==='up'?1:-1;at=pos.clone().addScaledVector(dir,L*.28).addScaledVector(right,bodyR*1.12);
-    look=dir.clone().multiplyScalar(sg).addScaledVector(right,.36).normalize();up=right.clone();}
+  else{const sg=mode==='up'?1:-1;at=pos.clone().addScaledVector(dir,L*.28).addScaledVector(right,bodyR*1.6);
+    look=dir.clone().multiplyScalar(sg).addScaledVector(right,.5).normalize();up=right.clone();}
   camB.position.copy(at);camB.up.copy(up);camB.lookAt(at.clone().add(look));camB.rotateX((+$('ctilt').value||0)*Math.PI/180);
 // telemetry text
   const ph=phase(),idle=!playing&&T<=pts[0].t+.001;$('hP').textContent=!playing&&!idle&&T<tEnd?ph+' · PAUSED':ph;const s=Math.max(0,T-pts[0].t)|0,p2=n=>String(n).padStart(2,'0'),pr=(T-pts[0].t)/((tEnd-pts[0].t)||1),nf=x=>Math.round(x).toLocaleString('en-US');

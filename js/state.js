@@ -10,7 +10,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:tr
 renderer.setPixelRatio(devicePixelRatio);renderer.outputEncoding=THREE.sRGBEncoding;$('view').appendChild(renderer.domElement);
 // scene and cameras
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c4e8);scene.fog=new THREE.FogExp2(0xa9c4e8,0.00003);
-const camera=new THREE.PerspectiveCamera(50,1,.5,2e6),camB=new THREE.PerspectiveCamera(75,16/9,.01,2e6);camera.position.set(300,200,300);
+const camera=new THREE.PerspectiveCamera(50,1,.5,2e6),camB=new THREE.PerspectiveCamera(75,16/9,.003,2e6);camera.position.set(300,200,300);
 // orbit controls
 const controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
 // lights
