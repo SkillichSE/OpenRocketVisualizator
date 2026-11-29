@@ -1,32 +1,60 @@
 // draw frame with telemetry overlay
-function compose(){const c=renderer.domElement,w=rec.cv.width,h=rec.cv.height,x=rec.cx,u=h/900,s=w/innerWidth,mw=Math.min(w*.42,900*u),x0=(w-mw)/2,yT=h-40*u,W='#fff',M='rgba(255,255,255,.62)';
+function compose(){const c=renderer.domElement,o=rec.o,ov=o.ov,w=rec.cv.width,h=rec.cv.height,x=rec.cx,u=h/900,s=w/innerWidth,mw=Math.min(w*.42,900*u),x0=(w-mw)/2,yT=h-40*u,W='#fff',M='rgba(255,255,255,.62)';
   x.drawImage(c,0,0,w,h);
-  let g=x.createLinearGradient(0,h-260*u,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.88)');x.fillStyle=g;x.fillRect(0,h-260*u,w,260*u);
-  g=x.createLinearGradient(0,0,0,110*u);g.addColorStop(0,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,110*u);
+  let g;if(ov&&(o.hud||o.timer||o.track)){g=x.createLinearGradient(0,h-260*u,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.88)');x.fillStyle=g;x.fillRect(0,h-260*u,w,260*u);}
+  if(ov&&(o.name||o.tel)){g=x.createLinearGradient(0,0,0,110*u);g.addColorStop(0,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,110*u);}
   const tx=(t,px,py,sz,wt,col,al,ls)=>{x.font=`${wt} ${sz*u}px Barlow,"DIN Alternate",Arial,sans-serif`;x.fillStyle=col;x.textAlign=al;if('letterSpacing' in x)x.letterSpacing=ls*u+'px';x.fillText(t,px,py);};
-  if(pipR){x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.strokeRect(pipR.x*s,pipR.y*s,pipR.w*s,pipR.h*s);const cx=(pipR.x+pipR.w/2)*s,ty=pipR.y*s+19*u,lb=pipR.t.toUpperCase();
+  if(pipR&&ov&&o.pip){x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.strokeRect(pipR.x*s,pipR.y*s,pipR.w*s,pipR.h*s);const cx=(pipR.x+pipR.w/2)*s,ty=pipR.y*s+19*u,lb=pipR.t.toUpperCase();
     tx(lb,cx,ty,11,600,W,'center',2.4);const hw=x.measureText(lb).width/2;x.fillStyle='#f33';x.beginPath();x.arc(cx-hw-12*u,ty-4*u,3.5*u,0,7);x.fill();}
-  tx((tel.name||'Rocket Flight 3D').toUpperCase(),28*u,40*u,15,600,W,'left',5.5);
-  tx('SPEED',28*u,h-118*u,11,500,M,'left',2);tx(tel.v,28*u,h-70*u,46,600,W,'left',1);const vw=x.measureText(tel.v).width;tx('KM/H',28*u+vw+10*u,h-70*u,14,500,M,'left',2);tx('THRUST '+tel.f+' N',28*u,h-42*u,11,500,M,'left',2);
-  tx('ALTITUDE',w-28*u,h-118*u,11,500,M,'right',2);tx(tel.au.toUpperCase(),w-28*u,h-70*u,14,500,M,'right',2);const uw=x.measureText(tel.au.toUpperCase()).width+10*u;tx(tel.a,w-28*u-uw,h-70*u,46,600,W,'right',1);tx('APOGEE '+tel.m+' '+tel.mu.toUpperCase(),w-28*u,h-42*u,11,500,M,'right',2);
-  tx(tel.ph.toUpperCase(),w/2,h-128*u,12,500,M,'center',3.5);tx(tel.T,w/2,h-86*u,40,600,W,'center',3);
-  if($('tm').checked){const st=(a,xx,al)=>a.forEach(([l,v,un,fr],i)=>{const y=112*u+i*56*u,bx=al==='left'?xx:xx-80*u;tx(l.toUpperCase(),xx,y,10,500,M,al,2);
+  if(ov&&o.name)tx((tel.name||'Rocket Flight 3D').toUpperCase(),28*u,40*u,15,600,W,'left',5.5);
+  if(ov&&o.hud){tx('SPEED',28*u,h-118*u,11,500,M,'left',2);tx(tel.v,28*u,h-70*u,46,600,W,'left',1);const vw=x.measureText(tel.v).width;tx('KM/H',28*u+vw+10*u,h-70*u,14,500,M,'left',2);tx('THRUST '+tel.f+' N',28*u,h-42*u,11,500,M,'left',2);
+    tx('ALTITUDE',w-28*u,h-118*u,11,500,M,'right',2);tx(tel.au.toUpperCase(),w-28*u,h-70*u,14,500,M,'right',2);const uw=x.measureText(tel.au.toUpperCase()).width+10*u;tx(tel.a,w-28*u-uw,h-70*u,46,600,W,'right',1);tx('APOGEE '+tel.m+' '+tel.mu.toUpperCase(),w-28*u,h-42*u,11,500,M,'right',2);}
+  if(ov&&o.timer){tx(tel.ph.toUpperCase(),w/2,h-128*u,12,500,M,'center',3.5);tx(tel.T,w/2,h-86*u,40,600,W,'center',3);}
+  if(ov&&o.tel){const st=(a,xx,al)=>a.forEach(([l,v,un,fr],i)=>{const y=112*u+i*56*u,bx=al==='left'?xx:xx-80*u;tx(l.toUpperCase(),xx,y,10,500,M,al,2);
       if(al==='left'){tx(v,xx,y+24*u,22,600,W,al,.5);const vw=x.measureText(v).width;tx(un.toUpperCase(),xx+vw+7*u,y+24*u,11,500,M,al,1.5);}
       else{tx(un.toUpperCase(),xx,y+24*u,11,500,M,al,1.5);const uw=x.measureText(un.toUpperCase()).width+7*u;tx(v,xx-uw,y+24*u,22,600,W,al,.5);}
-      x.fillStyle='rgba(255,255,255,.2)';x.fillRect(bx,y+32*u,80*u,2*u);x.fillStyle=W;x.fillRect(bx,y+32*u,80*u*fr,2*u);});st(tel.L,28*u,'left');st(tel.R,pipR?pipR.x*s-18*u:w-28*u,'right');}
-  const X=t=>(t-tel.w0)/((tel.w1-tel.w0)||1),cl=v=>Math.min(1,Math.max(0,v)),hx=x0+mw*cl(X(tel.tt));
-  x.fillStyle='rgba(255,255,255,.3)';x.fillRect(x0,yT-u,mw,2*u);x.fillStyle=W;x.fillRect(x0,yT-u,hx-x0,2*u);x.fillRect(hx-1.5*u,yT-8*u,3*u,16*u);
-  evT.forEach(([n,t,d,L])=>{const q=X(t);if(q<-.02||q>1.02)return;const px=x0+mw*q;x.save();x.translate(px,yT);x.rotate(Math.PI/4);x.fillStyle=tel.tt>=t?W:'#000';x.strokeStyle=W;x.lineWidth=u;x.fillRect(-4*u,-4*u,8*u,8*u);x.strokeRect(-4*u,-4*u,8*u,8*u);x.restore();if(L.vis)tx(n,px,L.up?yT-14*u:yT+24*u,10,500,M,'center',1.4);});}
+      x.fillStyle='rgba(255,255,255,.2)';x.fillRect(bx,y+32*u,80*u,2*u);x.fillStyle=W;x.fillRect(bx,y+32*u,80*u*fr,2*u);});st(tel.L,28*u,'left');st(tel.R,pipR&&o.pip?pipR.x*s-18*u:w-28*u,'right');}
+  if(ov&&o.track){const X=t=>(t-tel.w0)/((tel.w1-tel.w0)||1),cl=v=>Math.min(1,Math.max(0,v)),hx=x0+mw*cl(X(tel.tt));
+    x.fillStyle='rgba(255,255,255,.3)';x.fillRect(x0,yT-u,mw,2*u);x.fillStyle=W;x.fillRect(x0,yT-u,hx-x0,2*u);x.fillRect(hx-1.5*u,yT-8*u,3*u,16*u);
+    evT.forEach(([n,t,d,L])=>{const q=X(t);if(q<-.02||q>1.02)return;const px=x0+mw*q;x.save();x.translate(px,yT);x.rotate(Math.PI/4);x.fillStyle=tel.tt>=t?W:'#000';x.strokeStyle=W;x.lineWidth=u;x.fillRect(-4*u,-4*u,8*u,8*u);x.strokeRect(-4*u,-4*u,8*u,8*u);x.restore();if(L.vis)tx(n,px,L.up?yT-14*u:yT+24*u,10,500,M,'center',1.4);});}}
+// export options
+const expOpts=()=>{const g=i=>$(i).checked;return {ov:g('xov'),tel:g('xTel'),hud:g('xHud'),timer:g('xTimer'),track:g('xTrack'),name:g('xName'),pip:g('xPip'),lines:g('xLines')};};
+function setRes(w){renderer.setPixelRatio(w>0?w/innerWidth:devicePixelRatio);renderer.setSize(innerWidth,innerHeight);}
+function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=renderer.domElement,cw=(r==='win'?Math.min(c.width,1920):c.width)&~1;return [cw,Math.round(cw*c.height/c.width)&~1];}
+function endRec(){rec=null;setRes(0);$('exp').textContent='Export video';}
+const saveBlob=(b,ext)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rocket-flight.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);};
 // stop recording
-function stopRec(){if(rec&&rec.mr.state!=='inactive')rec.mr.stop();}
+function stopRec(){if(!rec)return;if(rec.off)rec.stop=true;else if(rec.mr&&rec.mr.state!=='inactive')rec.mr.stop();}
+// real time recording with sound
+function startLive(o){const [cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+  const wa=sndOn(),mt=(wa?['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  if(!mt){setRes(0);return msg('Video recording is not supported in this browser: use Chrome or Edge');}
+  const vs=cv.captureStream(+$('xfps').value||30),as=sndStream();if(as)as.getAudioTracks().forEach(a=>vs.addTrack(a));
+  const parts=[],mr=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:(+$('xbr').value||12)*1e6});
+  mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+  mr.onstop=()=>{saveBlob(new Blob(parts,{type:mt}),mt.includes('mp4')?'mp4':'webm');endRec();msg('Video saved to your downloads');};
+  rec={cv,cx:cv.getContext('2d'),mr,o};T=pts[0].t;playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
+// fast offline render frame by frame, no sound
+async function startFast(o){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+  const cfg={codec:'avc1.640033',width:cw,height:chh,bitrate:(+$('xbr').value||12)*1e6,framerate:fps};let ok=false;try{ok=(await VideoEncoder.isConfigSupported(cfg)).supported;}catch(e){}
+  if(!ok){setRes(0);msg('This browser cannot encode H.264 at this size, recording in real time instead');return startLive(o);}
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cw,height:chh},fastStart:'in-memory'});
+  let err=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e;}});enc.configure(cfg);
+  rec={off:true,cv,cx:cv.getContext('2d'),o,vt:0,stop:false};gs.zs=1e9;gs.pp=null;
+  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,n=Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');playing=true;
+  for(let i=0;i<n&&!rec.stop&&!err;i++){T=Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;update();
+    if($('cam').value==='ground')groundCam(1/fps);else{groundOff();controls.update();}
+    renderAll();compose();
+    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
+    while(enc.encodeQueueSize>8&&!err)await new Promise(r=>setTimeout(r,4));
+    if(i%6===0){const p=Math.round(100*i/n);$('exp').textContent='Stop rendering '+p+'%';msg('Rendering video '+p+'%');await new Promise(r=>setTimeout(r));}}
+  playing=false;
+  try{await enc.flush();muxer.finalize();if(!err)saveBlob(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4');}catch(e){err=e;}
+  gs.zs=1e9;gs.pp=null;endRec();msg(err?'Video encoding failed: '+(err.message||err):'Video saved to your downloads');}
 // start recording
 function startRec(){if(rec)return stopRec();if(!pts.length)return msg('Load a flight first');
-  const c=renderer.domElement,cw=Math.min(c.width,1920)&~1,chh=Math.round(cw*c.height/c.width)&~1,cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
-  const wa=sndOn(),mt=(wa?['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
-  if(!mt)return msg('Video recording is not supported in this browser: use Chrome or Edge');
-  const vs=cv.captureStream(30),as=sndStream();if(as)as.getAudioTracks().forEach(a=>vs.addTrack(a));
-  const parts=[],mr=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:12e6});
-  mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
-  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:mt}));a.download='rocket-flight.'+(mt.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);rec=null;$('exp').textContent='Export video';msg('Video saved to your downloads');};
-  rec={cv,cx:cv.getContext('2d'),mr};T=pts[0].t;playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
+  const o=expOpts(),fast=$('xmode').value==='fast';
+  if(fast&&window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer)return startFast(o);
+  if(fast)msg('Fast render needs a recent Chrome or Edge and an internet connection for the video library, recording in real time instead');
+  startLive(o);}
 $('exp').onclick=startRec;

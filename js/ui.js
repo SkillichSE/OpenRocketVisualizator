@@ -62,3 +62,8 @@ $('demoBtn').onclick=()=>{mtlInfo=null;dropModel('mtl');keepModel('obj','da.obj'
   $('lat').value=DEMO.lat;$('lon').value=DEMO.lon;if($('prov').value==='none'){$('prov').value='esri';$('keyw').style.display='none';}
   loadCSV(DEMO.csv);applyObj();keepCSV('da3.csv',DEMO.csv);updSite();syncSel();buildMap();
   $('panel').classList.add('min');T=pts.length?pts[0].t:0;playing=false;};
+
+// interface visibility checkboxes
+function applyUI(){const b=document.body.classList,t=(c,id)=>b.toggle(c,!$(id).checked);t('n-menu','uiMenu');t('n-btns','uiBtns');t('n-hud','uiHud');t('n-timer','uiTimer');t('n-msg','uiMsg');t('notm','tm');}
+['uiMenu','uiBtns','uiHud','uiTimer','uiMsg'].forEach(i=>$(i).onchange=applyUI);applyUI();
+addEventListener('keydown',e=>{if(e.code==='KeyH'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))document.body.classList.toggle('nogui');});

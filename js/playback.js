@@ -15,6 +15,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   chute.visible=dep!==undefined&&T>=dep;if(chute.visible){chute.position.copy(pos).addScaledVector(dir,modelLen*sc);chute.scale.setScalar(modelLen*sc*Math.min(1,.2+.8*(T-dep)/1.5));}
 // trail and ground line
   world.children[1].geometry.setDrawRange(0,i+2);
+  {const lo=rec&&rec.o&&!rec.o.lines;world.children[0].visible=!lo&&$('lnPath').checked;world.children[1].visible=!lo&&$('lnTrail').checked;drop.visible=!lo&&$('lnDrop').checked;}
   const dp=drop.geometry.attributes.position;dp.setXYZ(0,pos.x,pos.y,pos.z);dp.setXYZ(1,pos.x,0,pos.z);dp.needsUpdate=true;
 // follow camera
   if($('cam').value==='follow'){const dl=pos.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);}
@@ -35,7 +36,7 @@ function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfo
   if(onboard){const chv=chute.visible,sc=+$('sc').value||1;rocket.scale.setScalar(1);rocket.visible=true;chute.visible=false;
     renderer.render(scene,cam);rocket.visible=true;rocket.scale.setScalar(sc);chute.visible=chv;}
   else renderer.render(scene,cam);renderer.setScissorTest(false);}
-function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has,W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
+function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has&&!(rec&&rec.o&&!rec.o.pip),W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground';
   pipSlide+=((pipHidden?1:0)-pipSlide)*.2;if(Math.abs((pipHidden?1:0)-pipSlide)<.002)pipSlide=pipHidden?1:0;
   if(full)drawView(camB,0,0,W,H,true);else{camera.aspect=W/H;camera.updateProjectionMatrix();sky.position.copy(camera.position);renderer.render(scene,camera);}
@@ -51,7 +52,7 @@ function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&
 let pipRect=null;
 // main loop
 let last=performance.now();
-function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(rec&&rec.off){requestAnimationFrame(frame);return;}
   if(pts.length){if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
   if(pts.length&&$('cam').value==='ground')groundCam(dt);else{groundOff();controls.update();}renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
 // resize
@@ -67,7 +68,7 @@ const nz=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hz(i+sd*57)*(
 function groundCam(dt){const pos=rocket.position;
   if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
   if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
-  const now=performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
+  const now=rec&&rec.off?rec.vt:performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
   const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
   if(now>=gs.zs){const q=Math.min(1,(now-gs.zs)/gs.zd),e=q*q*(3-2*q);gs.fov=Math.exp(Math.log(gs.zf)+(Math.log(gs.fovT)-Math.log(gs.zf))*e);if(q>=1)gs.zs=1e9;}
   else if(gs.zs>1e8&&(want<gs.fovT*.45||want>gs.fovT*1.7)){gs.zf=gs.fov;gs.fovT=want<gs.fovT?want*(.85+.25*Math.random()):want;gs.zs=now+.25+Math.random()*.4;gs.zd=.3+Math.random()*.3;gs.kick=1;}

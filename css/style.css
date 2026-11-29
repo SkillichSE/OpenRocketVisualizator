@@ -119,3 +119,7 @@ body.notm .stk{display:none}
 body.idle #pipTab{opacity:0}
 
 #sndBtn{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:11px;letter-spacing:.14em}#sndBtn .sx{display:none}#sndBtn.off .sw{display:none}#sndBtn.off .sx{display:block}#sndBtn.off{opacity:.6}
+
+body.n-menu #top,body.n-btns #ctl,body.n-msg #msg,body.nogui #top,body.nogui #ctl,body.nogui #msg,body.nogui .stk,body.nogui #foot,body.nogui #scrim,body.nogui #scrimT{display:none}
+body.n-hud #foot .tel,body.n-timer #mid{visibility:hidden}
+body.n-hud.n-timer #scrim,body.n-menu.notm #scrimT{display:none}

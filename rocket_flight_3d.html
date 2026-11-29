@@ -128,6 +128,10 @@ body.notm .stk{display:none}
 body.idle #pipTab{opacity:0}
 
 #sndBtn{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:11px;letter-spacing:.14em}#sndBtn .sx{display:none}#sndBtn.off .sw{display:none}#sndBtn.off .sx{display:block}#sndBtn.off{opacity:.6}
+
+body.n-menu #top,body.n-btns #ctl,body.n-msg #msg,body.nogui #top,body.nogui #ctl,body.nogui #msg,body.nogui .stk,body.nogui #foot,body.nogui #scrim,body.nogui #scrimT{display:none}
+body.n-hud #foot .tel,body.n-timer #mid{visibility:hidden}
+body.n-hud.n-timer #scrim,body.n-menu.notm #scrimT{display:none}
 </style>
 </head><body>
 <div id="view"></div><div id="scrimT"></div><div id="scrim"></div>
@@ -172,11 +176,36 @@ body.idle #pipTab{opacity:0}
 <span class="lb">Tilt</span><input id="ctilt" type="range" min="-90" max="90" value="0">
 <span class="lb">Corner window size</span><input id="psz" type="range" min="20" max="60" value="34">
 <div class="sub">Display</div>
+<div class="sub">Lines</div>
+<label class="ck"><input type="checkbox" id="lnPath" checked><span>Full flight path</span></label>
+<label class="ck"><input type="checkbox" id="lnTrail" checked><span>Flown trail</span></label>
+<label class="ck"><input type="checkbox" id="lnDrop" checked><span>Ground drop line</span></label>
+<div class="sub">Interface (H hides all)</div>
+<label class="ck"><input type="checkbox" id="uiMenu" checked><span>Menu button and mission name</span></label>
+<label class="ck"><input type="checkbox" id="uiBtns" checked><span>Camera, sound and data buttons</span></label>
 <label class="ck"><input type="checkbox" id="tm" checked><span>Show telemetry panels (T)</span></label>
+<label class="ck"><input type="checkbox" id="uiHud" checked><span>Speed and altitude</span></label>
+<label class="ck"><input type="checkbox" id="uiTimer" checked><span>Timer, phase and timeline</span></label>
+<label class="ck"><input type="checkbox" id="uiMsg" checked><span>Status messages</span></label>
 <label class="ck"><input type="checkbox" id="autohide" checked><span>Auto-hide buttons while playing</span></label>
 <div class="sub">Sound</div>
 <label class="ck"><input type="checkbox" id="snd" checked><span>Flight sounds (S)</span></label>
 <span class="lb">Volume</span><input id="vol" type="range" min="0" max="100" value="70">
+</details>
+<details id="s-exp"><summary>Video export</summary>
+<div class="row"><div><span class="lb">Render</span><select id="xmode"><option value="fast">Fast, no sound</option><option value="live">Real time, with sound</option></select></div>
+<div><span class="lb">Width</span><select id="xres"><option value="win">Window (max 1920)</option><option value="1280">1280</option><option value="1920">1920</option><option value="2560">2560</option><option value="3840">3840</option></select></div></div>
+<div class="row"><div><span class="lb">FPS</span><select id="xfps"><option value="30">30</option><option value="60">60</option></select></div>
+<div><span class="lb">Quality</span><select id="xbr"><option value="6">Low</option><option value="12" selected>Medium</option><option value="25">High</option><option value="50">Max</option></select></div></div>
+<div class="sub">In the video</div>
+<label class="ck"><input type="checkbox" id="xLines" checked><span>Flight lines</span></label>
+<label class="ck"><input type="checkbox" id="xPip" checked><span>Small onboard window</span></label>
+<label class="ck"><input type="checkbox" id="xov" checked><span>Interface overlay (off = clean 3D)</span></label>
+<label class="ck"><input type="checkbox" id="xName" checked><span>Mission name</span></label>
+<label class="ck"><input type="checkbox" id="xTel" checked><span>Telemetry panels</span></label>
+<label class="ck"><input type="checkbox" id="xHud" checked><span>Speed and altitude</span></label>
+<label class="ck"><input type="checkbox" id="xTimer" checked><span>Timer and phase</span></label>
+<label class="ck"><input type="checkbox" id="xTrack" checked><span>Timeline</span></label>
 </details>
 <div class="foot"><button id="wipe" class="wide">Reset all saved data</button>
 <p>Made by Ski's Team</p></div>
@@ -199,6 +228,7 @@ body.idle #pipTab{opacity:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
 <script>
 // check libraries and webgl and show errors
 (function(){const out=t=>{const m=document.getElementById('msg');if(m){m.textContent=t;m.style.color='#ff6b6b';}console.error(t);};
@@ -539,6 +569,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   chute.visible=dep!==undefined&&T>=dep;if(chute.visible){chute.position.copy(pos).addScaledVector(dir,modelLen*sc);chute.scale.setScalar(modelLen*sc*Math.min(1,.2+.8*(T-dep)/1.5));}
 // trail and ground line
   world.children[1].geometry.setDrawRange(0,i+2);
+  {const lo=rec&&rec.o&&!rec.o.lines;world.children[0].visible=!lo&&$('lnPath').checked;world.children[1].visible=!lo&&$('lnTrail').checked;drop.visible=!lo&&$('lnDrop').checked;}
   const dp=drop.geometry.attributes.position;dp.setXYZ(0,pos.x,pos.y,pos.z);dp.setXYZ(1,pos.x,0,pos.z);dp.needsUpdate=true;
 // follow camera
   if($('cam').value==='follow'){const dl=pos.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);}
@@ -559,7 +590,7 @@ function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfo
   if(onboard){const chv=chute.visible,sc=+$('sc').value||1;rocket.scale.setScalar(1);rocket.visible=true;chute.visible=false;
     renderer.render(scene,cam);rocket.visible=true;rocket.scale.setScalar(sc);chute.visible=chv;}
   else renderer.render(scene,cam);renderer.setScissorTest(false);}
-function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has,W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
+function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has&&!(rec&&rec.o&&!rec.o.pip),W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground';
   pipSlide+=((pipHidden?1:0)-pipSlide)*.2;if(Math.abs((pipHidden?1:0)-pipSlide)<.002)pipSlide=pipHidden?1:0;
   if(full)drawView(camB,0,0,W,H,true);else{camera.aspect=W/H;camera.updateProjectionMatrix();sky.position.copy(camera.position);renderer.render(scene,camera);}
@@ -575,7 +606,7 @@ function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&
 let pipRect=null;
 // main loop
 let last=performance.now();
-function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(rec&&rec.off){requestAnimationFrame(frame);return;}
   if(pts.length){if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
   if(pts.length&&$('cam').value==='ground')groundCam(dt);else{groundOff();controls.update();}renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
 // resize
@@ -591,7 +622,7 @@ const nz=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hz(i+sd*57)*(
 function groundCam(dt){const pos=rocket.position;
   if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
   if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
-  const now=performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
+  const now=rec&&rec.off?rec.vt:performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
   const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
   if(now>=gs.zs){const q=Math.min(1,(now-gs.zs)/gs.zd),e=q*q*(3-2*q);gs.fov=Math.exp(Math.log(gs.zf)+(Math.log(gs.fovT)-Math.log(gs.zf))*e);if(q>=1)gs.zs=1e9;}
   else if(gs.zs>1e8&&(want<gs.fovT*.45||want>gs.fovT*1.7)){gs.zf=gs.fov;gs.fovT=want<gs.fovT?want*(.85+.25*Math.random()):want;gs.zs=now+.25+Math.random()*.4;gs.zd=.3+Math.random()*.3;gs.kick=1;}
@@ -612,36 +643,64 @@ function groundOff(){if(!gs.on)return;gs.on=false;camera.up.copy(UP);camera.fov=
 </script>
 <script>
 // draw frame with telemetry overlay
-function compose(){const c=renderer.domElement,w=rec.cv.width,h=rec.cv.height,x=rec.cx,u=h/900,s=w/innerWidth,mw=Math.min(w*.42,900*u),x0=(w-mw)/2,yT=h-40*u,W='#fff',M='rgba(255,255,255,.62)';
+function compose(){const c=renderer.domElement,o=rec.o,ov=o.ov,w=rec.cv.width,h=rec.cv.height,x=rec.cx,u=h/900,s=w/innerWidth,mw=Math.min(w*.42,900*u),x0=(w-mw)/2,yT=h-40*u,W='#fff',M='rgba(255,255,255,.62)';
   x.drawImage(c,0,0,w,h);
-  let g=x.createLinearGradient(0,h-260*u,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.88)');x.fillStyle=g;x.fillRect(0,h-260*u,w,260*u);
-  g=x.createLinearGradient(0,0,0,110*u);g.addColorStop(0,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,110*u);
+  let g;if(ov&&(o.hud||o.timer||o.track)){g=x.createLinearGradient(0,h-260*u,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.88)');x.fillStyle=g;x.fillRect(0,h-260*u,w,260*u);}
+  if(ov&&(o.name||o.tel)){g=x.createLinearGradient(0,0,0,110*u);g.addColorStop(0,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,110*u);}
   const tx=(t,px,py,sz,wt,col,al,ls)=>{x.font=`${wt} ${sz*u}px Barlow,"DIN Alternate",Arial,sans-serif`;x.fillStyle=col;x.textAlign=al;if('letterSpacing' in x)x.letterSpacing=ls*u+'px';x.fillText(t,px,py);};
-  if(pipR){x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.strokeRect(pipR.x*s,pipR.y*s,pipR.w*s,pipR.h*s);const cx=(pipR.x+pipR.w/2)*s,ty=pipR.y*s+19*u,lb=pipR.t.toUpperCase();
+  if(pipR&&ov&&o.pip){x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.strokeRect(pipR.x*s,pipR.y*s,pipR.w*s,pipR.h*s);const cx=(pipR.x+pipR.w/2)*s,ty=pipR.y*s+19*u,lb=pipR.t.toUpperCase();
     tx(lb,cx,ty,11,600,W,'center',2.4);const hw=x.measureText(lb).width/2;x.fillStyle='#f33';x.beginPath();x.arc(cx-hw-12*u,ty-4*u,3.5*u,0,7);x.fill();}
-  tx((tel.name||'Rocket Flight 3D').toUpperCase(),28*u,40*u,15,600,W,'left',5.5);
-  tx('SPEED',28*u,h-118*u,11,500,M,'left',2);tx(tel.v,28*u,h-70*u,46,600,W,'left',1);const vw=x.measureText(tel.v).width;tx('KM/H',28*u+vw+10*u,h-70*u,14,500,M,'left',2);tx('THRUST '+tel.f+' N',28*u,h-42*u,11,500,M,'left',2);
-  tx('ALTITUDE',w-28*u,h-118*u,11,500,M,'right',2);tx(tel.au.toUpperCase(),w-28*u,h-70*u,14,500,M,'right',2);const uw=x.measureText(tel.au.toUpperCase()).width+10*u;tx(tel.a,w-28*u-uw,h-70*u,46,600,W,'right',1);tx('APOGEE '+tel.m+' '+tel.mu.toUpperCase(),w-28*u,h-42*u,11,500,M,'right',2);
-  tx(tel.ph.toUpperCase(),w/2,h-128*u,12,500,M,'center',3.5);tx(tel.T,w/2,h-86*u,40,600,W,'center',3);
-  if($('tm').checked){const st=(a,xx,al)=>a.forEach(([l,v,un,fr],i)=>{const y=112*u+i*56*u,bx=al==='left'?xx:xx-80*u;tx(l.toUpperCase(),xx,y,10,500,M,al,2);
+  if(ov&&o.name)tx((tel.name||'Rocket Flight 3D').toUpperCase(),28*u,40*u,15,600,W,'left',5.5);
+  if(ov&&o.hud){tx('SPEED',28*u,h-118*u,11,500,M,'left',2);tx(tel.v,28*u,h-70*u,46,600,W,'left',1);const vw=x.measureText(tel.v).width;tx('KM/H',28*u+vw+10*u,h-70*u,14,500,M,'left',2);tx('THRUST '+tel.f+' N',28*u,h-42*u,11,500,M,'left',2);
+    tx('ALTITUDE',w-28*u,h-118*u,11,500,M,'right',2);tx(tel.au.toUpperCase(),w-28*u,h-70*u,14,500,M,'right',2);const uw=x.measureText(tel.au.toUpperCase()).width+10*u;tx(tel.a,w-28*u-uw,h-70*u,46,600,W,'right',1);tx('APOGEE '+tel.m+' '+tel.mu.toUpperCase(),w-28*u,h-42*u,11,500,M,'right',2);}
+  if(ov&&o.timer){tx(tel.ph.toUpperCase(),w/2,h-128*u,12,500,M,'center',3.5);tx(tel.T,w/2,h-86*u,40,600,W,'center',3);}
+  if(ov&&o.tel){const st=(a,xx,al)=>a.forEach(([l,v,un,fr],i)=>{const y=112*u+i*56*u,bx=al==='left'?xx:xx-80*u;tx(l.toUpperCase(),xx,y,10,500,M,al,2);
       if(al==='left'){tx(v,xx,y+24*u,22,600,W,al,.5);const vw=x.measureText(v).width;tx(un.toUpperCase(),xx+vw+7*u,y+24*u,11,500,M,al,1.5);}
       else{tx(un.toUpperCase(),xx,y+24*u,11,500,M,al,1.5);const uw=x.measureText(un.toUpperCase()).width+7*u;tx(v,xx-uw,y+24*u,22,600,W,al,.5);}
-      x.fillStyle='rgba(255,255,255,.2)';x.fillRect(bx,y+32*u,80*u,2*u);x.fillStyle=W;x.fillRect(bx,y+32*u,80*u*fr,2*u);});st(tel.L,28*u,'left');st(tel.R,pipR?pipR.x*s-18*u:w-28*u,'right');}
-  const X=t=>(t-tel.w0)/((tel.w1-tel.w0)||1),cl=v=>Math.min(1,Math.max(0,v)),hx=x0+mw*cl(X(tel.tt));
-  x.fillStyle='rgba(255,255,255,.3)';x.fillRect(x0,yT-u,mw,2*u);x.fillStyle=W;x.fillRect(x0,yT-u,hx-x0,2*u);x.fillRect(hx-1.5*u,yT-8*u,3*u,16*u);
-  evT.forEach(([n,t,d,L])=>{const q=X(t);if(q<-.02||q>1.02)return;const px=x0+mw*q;x.save();x.translate(px,yT);x.rotate(Math.PI/4);x.fillStyle=tel.tt>=t?W:'#000';x.strokeStyle=W;x.lineWidth=u;x.fillRect(-4*u,-4*u,8*u,8*u);x.strokeRect(-4*u,-4*u,8*u,8*u);x.restore();if(L.vis)tx(n,px,L.up?yT-14*u:yT+24*u,10,500,M,'center',1.4);});}
+      x.fillStyle='rgba(255,255,255,.2)';x.fillRect(bx,y+32*u,80*u,2*u);x.fillStyle=W;x.fillRect(bx,y+32*u,80*u*fr,2*u);});st(tel.L,28*u,'left');st(tel.R,pipR&&o.pip?pipR.x*s-18*u:w-28*u,'right');}
+  if(ov&&o.track){const X=t=>(t-tel.w0)/((tel.w1-tel.w0)||1),cl=v=>Math.min(1,Math.max(0,v)),hx=x0+mw*cl(X(tel.tt));
+    x.fillStyle='rgba(255,255,255,.3)';x.fillRect(x0,yT-u,mw,2*u);x.fillStyle=W;x.fillRect(x0,yT-u,hx-x0,2*u);x.fillRect(hx-1.5*u,yT-8*u,3*u,16*u);
+    evT.forEach(([n,t,d,L])=>{const q=X(t);if(q<-.02||q>1.02)return;const px=x0+mw*q;x.save();x.translate(px,yT);x.rotate(Math.PI/4);x.fillStyle=tel.tt>=t?W:'#000';x.strokeStyle=W;x.lineWidth=u;x.fillRect(-4*u,-4*u,8*u,8*u);x.strokeRect(-4*u,-4*u,8*u,8*u);x.restore();if(L.vis)tx(n,px,L.up?yT-14*u:yT+24*u,10,500,M,'center',1.4);});}}
+// export options
+const expOpts=()=>{const g=i=>$(i).checked;return {ov:g('xov'),tel:g('xTel'),hud:g('xHud'),timer:g('xTimer'),track:g('xTrack'),name:g('xName'),pip:g('xPip'),lines:g('xLines')};};
+function setRes(w){renderer.setPixelRatio(w>0?w/innerWidth:devicePixelRatio);renderer.setSize(innerWidth,innerHeight);}
+function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=renderer.domElement,cw=(r==='win'?Math.min(c.width,1920):c.width)&~1;return [cw,Math.round(cw*c.height/c.width)&~1];}
+function endRec(){rec=null;setRes(0);$('exp').textContent='Export video';}
+const saveBlob=(b,ext)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rocket-flight.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);};
 // stop recording
-function stopRec(){if(rec&&rec.mr.state!=='inactive')rec.mr.stop();}
+function stopRec(){if(!rec)return;if(rec.off)rec.stop=true;else if(rec.mr&&rec.mr.state!=='inactive')rec.mr.stop();}
+// real time recording with sound
+function startLive(o){const [cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+  const wa=sndOn(),mt=(wa?['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  if(!mt){setRes(0);return msg('Video recording is not supported in this browser: use Chrome or Edge');}
+  const vs=cv.captureStream(+$('xfps').value||30),as=sndStream();if(as)as.getAudioTracks().forEach(a=>vs.addTrack(a));
+  const parts=[],mr=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:(+$('xbr').value||12)*1e6});
+  mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+  mr.onstop=()=>{saveBlob(new Blob(parts,{type:mt}),mt.includes('mp4')?'mp4':'webm');endRec();msg('Video saved to your downloads');};
+  rec={cv,cx:cv.getContext('2d'),mr,o};T=pts[0].t;playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
+// fast offline render frame by frame, no sound
+async function startFast(o){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+  const cfg={codec:'avc1.640033',width:cw,height:chh,bitrate:(+$('xbr').value||12)*1e6,framerate:fps};let ok=false;try{ok=(await VideoEncoder.isConfigSupported(cfg)).supported;}catch(e){}
+  if(!ok){setRes(0);msg('This browser cannot encode H.264 at this size, recording in real time instead');return startLive(o);}
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cw,height:chh},fastStart:'in-memory'});
+  let err=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e;}});enc.configure(cfg);
+  rec={off:true,cv,cx:cv.getContext('2d'),o,vt:0,stop:false};gs.zs=1e9;gs.pp=null;
+  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,n=Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');playing=true;
+  for(let i=0;i<n&&!rec.stop&&!err;i++){T=Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;update();
+    if($('cam').value==='ground')groundCam(1/fps);else{groundOff();controls.update();}
+    renderAll();compose();
+    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
+    while(enc.encodeQueueSize>8&&!err)await new Promise(r=>setTimeout(r,4));
+    if(i%6===0){const p=Math.round(100*i/n);$('exp').textContent='Stop rendering '+p+'%';msg('Rendering video '+p+'%');await new Promise(r=>setTimeout(r));}}
+  playing=false;
+  try{await enc.flush();muxer.finalize();if(!err)saveBlob(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4');}catch(e){err=e;}
+  gs.zs=1e9;gs.pp=null;endRec();msg(err?'Video encoding failed: '+(err.message||err):'Video saved to your downloads');}
 // start recording
 function startRec(){if(rec)return stopRec();if(!pts.length)return msg('Load a flight first');
-  const c=renderer.domElement,cw=Math.min(c.width,1920)&~1,chh=Math.round(cw*c.height/c.width)&~1,cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
-  const wa=sndOn(),mt=(wa?['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
-  if(!mt)return msg('Video recording is not supported in this browser: use Chrome or Edge');
-  const vs=cv.captureStream(30),as=sndStream();if(as)as.getAudioTracks().forEach(a=>vs.addTrack(a));
-  const parts=[],mr=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:12e6});
-  mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
-  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:mt}));a.download='rocket-flight.'+(mt.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);rec=null;$('exp').textContent='Export video';msg('Video saved to your downloads');};
-  rec={cv,cx:cv.getContext('2d'),mr};T=pts[0].t;playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
+  const o=expOpts(),fast=$('xmode').value==='fast';
+  if(fast&&window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer)return startFast(o);
+  if(fast)msg('Fast render needs a recent Chrome or Edge and an internet connection for the video library, recording in real time instead');
+  startLive(o);}
 $('exp').onclick=startRec;
 </script>
 <script>
@@ -807,10 +866,15 @@ $('demoBtn').onclick=()=>{mtlInfo=null;dropModel('mtl');keepModel('obj','da.obj'
   $('lat').value=DEMO.lat;$('lon').value=DEMO.lon;if($('prov').value==='none'){$('prov').value='esri';$('keyw').style.display='none';}
   loadCSV(DEMO.csv);applyObj();keepCSV('da3.csv',DEMO.csv);updSite();syncSel();buildMap();
   $('panel').classList.add('min');T=pts.length?pts[0].t:0;playing=false;};
+
+// interface visibility checkboxes
+function applyUI(){const b=document.body.classList,t=(c,id)=>b.toggle(c,!$(id).checked);t('n-menu','uiMenu');t('n-btns','uiBtns');t('n-hud','uiHud');t('n-timer','uiTimer');t('n-msg','uiMsg');t('notm','tm');}
+['uiMenu','uiBtns','uiHud','uiTimer','uiMsg'].forEach(i=>$(i).onchange=applyUI);applyUI();
+addEventListener('keydown',e=>{if(e.code==='KeyH'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))document.body.classList.toggle('nogui');});
 </script>
 <script>
 // saved setting ids
-const LSK='rf3d.v1',IDS=['axis','len','exact','inside','lat','lon','prov','key','km','sc','bmode','cview','stab','cfov','ctilt','psz','spd','cam','mname','autohide','tm','snd','vol'];
+const LSK='rf3d.v1',IDS=['axis','len','exact','inside','lat','lon','prov','key','km','sc','bmode','cview','stab','cfov','ctilt','psz','spd','cam','mname','autohide','tm','snd','vol','lnPath','lnTrail','lnDrop','uiMenu','uiBtns','uiHud','uiTimer','uiMsg','xmode','xres','xfps','xbr','xov','xTel','xHud','xTimer','xTrack','xName','xPip','xLines'];
 let ready=false;
 // indexeddb for big files
 const idb=new Promise(r=>{try{const q=indexedDB.open('rf3d',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});
@@ -835,7 +899,7 @@ $('wipe').onclick=async()=>{if(!confirm('Delete all saved settings and files fro
 (async()=>{let s=null;try{s=JSON.parse(localStorage.getItem(LSK));}catch(e){}
   try{if(s){IDS.forEach(i=>{if(s[i]!=null){const e=$(i);if(e.type==='checkbox')e.checked=!!s[i];else e.value=s[i];}});
       $('keyw').style.display=$('prov').value==='google'?'block':'none';$('panel').classList.toggle('min',!s.menu);
-      Object.entries(s.det||{}).forEach(([k,v])=>{const d=$(k);if(d)d.open=v;});keepSc=true;$('tm').onchange();$('mname').oninput();camSync();sndSync();updSite();}
+      Object.entries(s.det||{}).forEach(([k,v])=>{const d=$(k);if(d)d.open=v;});keepSc=true;$('tm').onchange();applyUI();$('mname').oninput();camSync();sndSync();updSite();}
     const [csv,demo,obj,mtl]=await Promise.all(['csv','demo','obj','mtl'].map(k=>kv('get',k)));
     if(mtl){mtlInfo=parseMTL(mtl.text);setSt('stM',mtl.name);}
     if(obj){loadOBJ(obj.text);setSt('stM',obj.name+(mtl?' + '+mtl.name:''));}
