@@ -21,10 +21,19 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
-  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.3*fl*(.85+.3*Math.random());
-    fOut.scale.set(bodyR*.95,h,bodyR*.95);fIn.scale.set(bodyR*.5,h*.6,bodyR*.5);}
-// smoke sprites
-  const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<14;s.sp.visible=vis;if(vis){s.sp.position.copy(s.v);const z=sm*s.big*(1+age*.7);s.sp.scale.set(z,z,1);s.sp.material.opacity=.5*(1-age/14)*(s.big===2.5?1.2:1);}});
+  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.5*fl*(.7+.6*Math.random()),w=bodyR*(1+.12*Math.random());
+    fOut.scale.set(w*1.25,h,w*1.25);fMid.scale.set(w*.85,h*.78,w*.85);fIn.scale.set(w*.45,h*.5,w*.45);flame.rotation.set((Math.random()-.5)*.08,0,(Math.random()-.5)*.08);
+    diam.forEach((m,i)=>{m.position.y=-h*(.2+i*.19);const q=w*(.55-.1*i)*(.7+.5*Math.random());m.scale.set(q,q*1.7,q);m.visible=fl>.25;m.material.opacity=.5+.5*Math.random();});
+    const gs2=bodyR*16*fl+bodyR*4;flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.15;flameGlow.material.opacity=.35+.3*Math.random();}
+// smoke: dense, billowing, lingering; hot near the nozzle
+  const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<s.L;s.sp.visible=vis;if(vis){const q=Math.sqrt(age),sp=s.k===3?1.5:.55;
+    s.sp.position.set(s.v.x+s.dx*sm*q*sp*.5,s.v.y+s.dy*sm*q*.3+sm*age*(s.k===3?.01:.05),s.v.z+s.dz*sm*q*sp*.5);
+    const z=sm*s.big*(.5+q+age*.08);s.sp.scale.set(z,z,1);const f=Math.pow(1-age/s.L,1.4),hot=Math.max(0,1-age/.9);
+    s.sp.material.opacity=Math.min(1,age/.1)*f*(s.k===2?.8:s.k===3?.3:.55);s.sp.material.color.setRGB(.93+.07*hot,.93-.08*hot,.93-.2*hot);s.sp.material.rotation=s.r+age*.12*s.rs;}});
+// sparks thrown out of the motor
+  if(sparkPts){const pa=sparkPts.geometry.attributes.position.array,ca=sparkPts.geometry.attributes.color.array;sparkPts.material.size=sm*.28;
+    sparks.forEach((q,i)=>{const age=T-q.t,o=i*3;if(age>=0&&age<q.life){const f=1-age/q.life;pa[o]=q.v.x+q.d.x*sm*age*1.3;pa[o+1]=q.v.y+q.d.y*sm*age*1.3-sm*.9*age*age;pa[o+2]=q.v.z+q.d.z*sm*age*1.3;ca[o]=f;ca[o+1]=.35*f+.2*f*f;ca[o+2]=.08*f;}else{pa[o+1]=-1e6;ca[o]=ca[o+1]=ca[o+2]=0;}});
+    sparkPts.geometry.attributes.position.needsUpdate=true;sparkPts.geometry.attributes.color.needsUpdate=true;}
 // parachute
   chute.visible=ds.chute;if(ds.chute){chute.position.copy(ds.A);chute.scale.setScalar(modelLen*sc);chuteShape(ds.tau,ds.cl,ds.axis);}
 // trail and ground line
@@ -106,10 +115,10 @@ function groundOff(){if(!gs.on)return;gs.on=false;gs.mode='';camera.up.copy(UP);
 function padCam(dt){const a=pts[0].v,size=modelLen*(+$('sc').value||1);
   if(gs.padPts!==pts||gs.mode!=='p'){gs.padPts=pts;gsEnter();gs.mode='p';
     const h=groundSite().sub(a);h.y=0;if(h.length()<1e-3)h.set(1,0,0);h.normalize().applyAxisAngle(UP,.85);gs.padH=h;}
-  const D=Math.max(size*1.7,5),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
-  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+Math.min(size*.05,2);
+  const D=Math.max(size*.5,3),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
+  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+.4;
   camera.position.x+=nz(t*30,11)*sh;camera.position.y+=nz(t*34,12)*sh;camera.position.z+=nz(t*28,13)*sh;
-  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.85,a.z);camera.rotateZ(nz(t*25,14)*f*.01);camera.fov=88;controls.target.copy(a);}
+  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.5,a.z);camera.rotateZ(.07+nz(t*25,14)*f*.012);camera.fov=95;controls.target.copy(a);}
 // camera per frame
 function camStep(dt){const c=$('cam').value;if(!pts.length)return;
   if(c==='ground')groundCam(dt);else if(c==='pad')padCam(dt);else{groundOff();if(c==='follow'&&rec&&rec.plan)chaseOrbit(dt);controls.update();}}

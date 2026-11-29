@@ -27,9 +27,9 @@ function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=rende
 function endRec(){if(rec&&rec.plan&&rec.cs){groundOff();$('cam').value=rec.cs.c;camSync();camera.position.copy(rec.cs.p);controls.target.copy(rec.cs.t);camera.fov=50;camera.updateProjectionMatrix();}
   sSpd=0;rec=null;setRes(0);$('exp').textContent='Export video';}
 // cinematic preset: pad cam slow motion, handheld slow motion, chase cam, then handheld to apogee and a little after the parachute opens
-function buildPlan(){const t0=pts[0].t,size=modelLen*(+$('sc').value||1),up=pts.find(p=>p.h>Math.max(30,size*6)),w=Math.min(4,Math.max(1.5,(up?up.t-t0:3)+.6)),
-    dep=ev.RECOVERY_DEVICE_DEPLOYMENT,end=Math.min(tEnd,(dep!==undefined?dep:ev.APOGEE)+4),t3=Math.min(end,t0+w+3.5),sp4=Math.max(1,(end-t3)/45);
-  return [{cam:'pad',t0,t1:t0+w,sp:.25},{cam:'ground',t0,t1:Math.min(end,t0+w+1.5),sp:.25},{cam:'follow',t0,t1:t3,sp:.5},{cam:'ground',t0:t3,t1:end,sp:sp4}].filter(s=>s.t1>s.t0+.05);}
+function buildPlan(){const t0=pts[0].t,size=modelLen*(+$('sc').value||1),up=pts.find(p=>p.h>size*4),w=Math.min(2.2,Math.max(.6,(up?up.t-t0:1.5)+.3)),
+    dep=ev.RECOVERY_DEVICE_DEPLOYMENT,end=Math.min(tEnd,(dep!==undefined?dep:ev.APOGEE)+4),t3=Math.min(end,t0+w+2.2),sp4=Math.max(1,(end-t3)/45);
+  return [{cam:'pad',t0,t1:t0+w,sp:.25},{cam:'ground',t0,t1:Math.min(end,t0+w+.8),sp:.35},{cam:'follow',t0,t1:t3,sp:.6},{cam:'ground',t0:t3,t1:end,sp:sp4}].filter(s=>s.t1>s.t0+.05);}
 // frame by frame time table for the offline render
 function planTimes(plan,fps){const t=[],s=[],v=[];plan.forEach((g,i)=>{const n=Math.ceil((g.t1-g.t0)/g.sp*fps);for(let j=0;j<n;j++){t.push(Math.min(g.t1,g.t0+j*g.sp/fps));s.push(i);v.push(g.sp);}});
   const L=plan.length-1,e=plan[L].t1;for(let j=0;j<Math.round(fps*.5);j++){t.push(e);s.push(L);v.push(plan[L].sp);}return {t,s,sp:v};}

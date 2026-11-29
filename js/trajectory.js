@@ -68,12 +68,18 @@ function setPoints(P,evIn){
   const gd=new THREE.BufferGeometry();gd.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(6),3));
   drop=new THREE.Line(gd,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));world.add(drop);
 // exhaust smoke and ejection puff
-  smoke=[];let lt=-9;
-  P.forEach(p=>{if(p.th>1&&p.t-lt>=.05){lt=p.t;smoke.push({t:p.t,v:p.v.clone(),big:p.h<40?3:1});}});
-  if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push({t:d.t,v:d.v.clone(),big:2.5});}
-  if(smoke.length>500)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/500)===0);
-  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push({t:ev.GROUND_HIT+i*.05,v:new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),big:2.2});}}
-  smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xe2e2e2,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
+  smoke=[];sparks=[];let lt=-9;const rn=()=>Math.random(),sk=(t,v,big,k)=>{const a=rn()*6.283;return {t,v,big,k,L:k===0?26:32,dx:Math.cos(a),dy:(rn()-.5)*.6,dz:Math.sin(a),r:rn()*6.283,rs:rn()-.5};};
+  P.forEach(p=>{if(p.th>1&&p.t-lt>=.03){lt=p.t;smoke.push(sk(p.t,p.v.clone(),p.h<40?2:1,0));
+    for(let i=0;i<3;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.9)).normalize().multiplyScalar(1+rn()*2.2);sparks.push({t:p.t,v:p.v.clone(),d,life:.4+rn()});}}});
+  if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push(sk(d.t,d.v.clone(),2.5,2));}
+  if(smoke.length>700)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/700)===0);
+  if(sparks.length>2000)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/2000)===0);
+// launch cloud on the pad and dust at touchdown
+  for(let i=0;i<14;i++){const r=i*2.399,q=sk(P[0].t+.05+i*.1,new THREE.Vector3(P[0].v.x+Math.cos(r)*3,.4,P[0].v.z+Math.sin(r)*3),2.2,3);q.dy=.05;smoke.push(q);}
+  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push(sk(ev.GROUND_HIT+i*.05,new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),2.2,3));}}
+  {const n=Math.max(1,sparks.length),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(0),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    sparkPts=new THREE.Points(g,new THREE.PointsMaterial({size:1,map:smokeTex,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,sizeAttenuation:true,fog:false}));sparkPts.frustumCulled=false;world.add(sparkPts);}
+  smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex,color:0xeeeeee,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
   camera.near=Math.max(.1,ext/5000);camera.updateProjectionMatrix();fitC=c.clone();controls.maxDistance=ext*4;controls.minDistance=Math.max(.3,ext*.001);resetView();
 // timeline event ticks
   const tk=$('ticks'),T0=P[0].t,span=(tEnd-T0)||1;tk.innerHTML='';evT=[];

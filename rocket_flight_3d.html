@@ -253,7 +253,7 @@ let evT=[],tel=null,rec=null,pipR=null,keepSc=false;let mlat=111132,mlon=111320,
 // more shared state
 let fitC=null,pipHidden=false,pipSlide=0,manualUntil=0,pts=[],ev={},T=0,tEnd=0,maxAlt=0,maxThr=0,ext=500,playing=false,objInfo=null,refDiam=null,modelLen=1.17,bodyR=.03,drop,smoke=[];
 
-let landDir=new THREE.Vector3(1,0,0),thNow=0,sSpd=0;
+let sparks=[],sparkPts=null,landDir=new THREE.Vector3(1,0,0),thNow=0,sSpd=0;
 // renderer
 const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
 renderer.setPixelRatio(devicePixelRatio);renderer.outputEncoding=THREE.sRGBEncoding;$('view').appendChild(renderer.domElement);
@@ -282,7 +282,7 @@ function geoScale(la){const f=la*Math.PI/180;mlat=111132.92-559.82*Math.cos(2*f)
 const flame=new THREE.Group();rocket.add(flame);
 const mkCone=(col,op)=>{const g=new THREE.ConeGeometry(1,1,16,1,true).rotateX(Math.PI).translate(0,-.5,0);
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));};
-const fOut=mkCone(0xff6a14,.8),fIn=mkCone(0xfff0b0,.95);flame.add(fOut,fIn);
+const fOut=mkCone(0xff5a10,.5),fMid=mkCone(0xffa030,.8),fIn=mkCone(0xfff4c8,.95);flame.add(fOut,fMid,fIn);
 // parachute: striped deformable canopy, shroud lines, inflation, swing and collapse
 const chute=new THREE.Group(),CH={R:.55,H:1.3,nr:9,ns:24,NL:12,PM:1.38};
 (()=>{const {nr,ns,NL}=CH,c=document.createElement('canvas');c.width=256;c.height=4;const x=c.getContext('2d');
@@ -312,6 +312,13 @@ function chuteShape(tau,cl,axis){const {R,H,nr,ns,NL,PM}=CH,p=CH.g.attributes.po
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);
   g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
 
+// fluffy smoke puff texture
+const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  for(let i=0;i<14;i++){const a=rn()*6.283,r=rn()*34,cx=64+Math.cos(a)*r,cy=64+Math.sin(a)*r,rad=22+rn()*22,g=x.createRadialGradient(cx,cy,0,cx,cy,rad);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);}
+  x.globalCompositeOperation='destination-in';const m=x.createRadialGradient(64,64,10,64,64,64);m.addColorStop(0,'#fff');m.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=m;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+// flame extras: shock diamonds and a hot glow at the nozzle
+const diam=[0,1,2,3].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flame.add(m);return m;});
+const flameGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xff9040,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6,fog:false}));flame.add(flameGlow);
 // model helpers
 function clearHolder(){while(holder.children.length)holder.remove(holder.children[0]);}
 function setFlame(){holder.position.y=modelLen/2;flame.position.y=0;}
@@ -442,12 +449,18 @@ function setPoints(P,evIn){
   const gd=new THREE.BufferGeometry();gd.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(6),3));
   drop=new THREE.Line(gd,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));world.add(drop);
 // exhaust smoke and ejection puff
-  smoke=[];let lt=-9;
-  P.forEach(p=>{if(p.th>1&&p.t-lt>=.05){lt=p.t;smoke.push({t:p.t,v:p.v.clone(),big:p.h<40?3:1});}});
-  if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push({t:d.t,v:d.v.clone(),big:2.5});}
-  if(smoke.length>500)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/500)===0);
-  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push({t:ev.GROUND_HIT+i*.05,v:new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),big:2.2});}}
-  smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xe2e2e2,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
+  smoke=[];sparks=[];let lt=-9;const rn=()=>Math.random(),sk=(t,v,big,k)=>{const a=rn()*6.283;return {t,v,big,k,L:k===0?26:32,dx:Math.cos(a),dy:(rn()-.5)*.6,dz:Math.sin(a),r:rn()*6.283,rs:rn()-.5};};
+  P.forEach(p=>{if(p.th>1&&p.t-lt>=.03){lt=p.t;smoke.push(sk(p.t,p.v.clone(),p.h<40?2:1,0));
+    for(let i=0;i<3;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.9)).normalize().multiplyScalar(1+rn()*2.2);sparks.push({t:p.t,v:p.v.clone(),d,life:.4+rn()});}}});
+  if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push(sk(d.t,d.v.clone(),2.5,2));}
+  if(smoke.length>700)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/700)===0);
+  if(sparks.length>2000)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/2000)===0);
+// launch cloud on the pad and dust at touchdown
+  for(let i=0;i<14;i++){const r=i*2.399,q=sk(P[0].t+.05+i*.1,new THREE.Vector3(P[0].v.x+Math.cos(r)*3,.4,P[0].v.z+Math.sin(r)*3),2.2,3);q.dy=.05;smoke.push(q);}
+  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push(sk(ev.GROUND_HIT+i*.05,new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),2.2,3));}}
+  {const n=Math.max(1,sparks.length),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(0),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    sparkPts=new THREE.Points(g,new THREE.PointsMaterial({size:1,map:smokeTex,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,sizeAttenuation:true,fog:false}));sparkPts.frustumCulled=false;world.add(sparkPts);}
+  smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex,color:0xeeeeee,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
   camera.near=Math.max(.1,ext/5000);camera.updateProjectionMatrix();fitC=c.clone();controls.maxDistance=ext*4;controls.minDistance=Math.max(.3,ext*.001);resetView();
 // timeline event ticks
   const tk=$('ticks'),T0=P[0].t,span=(tEnd-T0)||1;tk.innerHTML='';evT=[];
@@ -605,10 +618,19 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
-  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.3*fl*(.85+.3*Math.random());
-    fOut.scale.set(bodyR*.95,h,bodyR*.95);fIn.scale.set(bodyR*.5,h*.6,bodyR*.5);}
-// smoke sprites
-  const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<14;s.sp.visible=vis;if(vis){s.sp.position.copy(s.v);const z=sm*s.big*(1+age*.7);s.sp.scale.set(z,z,1);s.sp.material.opacity=.5*(1-age/14)*(s.big===2.5?1.2:1);}});
+  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.5*fl*(.7+.6*Math.random()),w=bodyR*(1+.12*Math.random());
+    fOut.scale.set(w*1.25,h,w*1.25);fMid.scale.set(w*.85,h*.78,w*.85);fIn.scale.set(w*.45,h*.5,w*.45);flame.rotation.set((Math.random()-.5)*.08,0,(Math.random()-.5)*.08);
+    diam.forEach((m,i)=>{m.position.y=-h*(.2+i*.19);const q=w*(.55-.1*i)*(.7+.5*Math.random());m.scale.set(q,q*1.7,q);m.visible=fl>.25;m.material.opacity=.5+.5*Math.random();});
+    const gs2=bodyR*16*fl+bodyR*4;flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.15;flameGlow.material.opacity=.35+.3*Math.random();}
+// smoke: dense, billowing, lingering; hot near the nozzle
+  const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<s.L;s.sp.visible=vis;if(vis){const q=Math.sqrt(age),sp=s.k===3?1.5:.55;
+    s.sp.position.set(s.v.x+s.dx*sm*q*sp*.5,s.v.y+s.dy*sm*q*.3+sm*age*(s.k===3?.01:.05),s.v.z+s.dz*sm*q*sp*.5);
+    const z=sm*s.big*(.5+q+age*.08);s.sp.scale.set(z,z,1);const f=Math.pow(1-age/s.L,1.4),hot=Math.max(0,1-age/.9);
+    s.sp.material.opacity=Math.min(1,age/.1)*f*(s.k===2?.8:s.k===3?.3:.55);s.sp.material.color.setRGB(.93+.07*hot,.93-.08*hot,.93-.2*hot);s.sp.material.rotation=s.r+age*.12*s.rs;}});
+// sparks thrown out of the motor
+  if(sparkPts){const pa=sparkPts.geometry.attributes.position.array,ca=sparkPts.geometry.attributes.color.array;sparkPts.material.size=sm*.28;
+    sparks.forEach((q,i)=>{const age=T-q.t,o=i*3;if(age>=0&&age<q.life){const f=1-age/q.life;pa[o]=q.v.x+q.d.x*sm*age*1.3;pa[o+1]=q.v.y+q.d.y*sm*age*1.3-sm*.9*age*age;pa[o+2]=q.v.z+q.d.z*sm*age*1.3;ca[o]=f;ca[o+1]=.35*f+.2*f*f;ca[o+2]=.08*f;}else{pa[o+1]=-1e6;ca[o]=ca[o+1]=ca[o+2]=0;}});
+    sparkPts.geometry.attributes.position.needsUpdate=true;sparkPts.geometry.attributes.color.needsUpdate=true;}
 // parachute
   chute.visible=ds.chute;if(ds.chute){chute.position.copy(ds.A);chute.scale.setScalar(modelLen*sc);chuteShape(ds.tau,ds.cl,ds.axis);}
 // trail and ground line
@@ -690,10 +712,10 @@ function groundOff(){if(!gs.on)return;gs.on=false;gs.mode='';camera.up.copy(UP);
 function padCam(dt){const a=pts[0].v,size=modelLen*(+$('sc').value||1);
   if(gs.padPts!==pts||gs.mode!=='p'){gs.padPts=pts;gsEnter();gs.mode='p';
     const h=groundSite().sub(a);h.y=0;if(h.length()<1e-3)h.set(1,0,0);h.normalize().applyAxisAngle(UP,.85);gs.padH=h;}
-  const D=Math.max(size*1.7,5),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
-  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+Math.min(size*.05,2);
+  const D=Math.max(size*.5,3),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
+  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+.4;
   camera.position.x+=nz(t*30,11)*sh;camera.position.y+=nz(t*34,12)*sh;camera.position.z+=nz(t*28,13)*sh;
-  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.85,a.z);camera.rotateZ(nz(t*25,14)*f*.01);camera.fov=88;controls.target.copy(a);}
+  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.5,a.z);camera.rotateZ(.07+nz(t*25,14)*f*.012);camera.fov=95;controls.target.copy(a);}
 // camera per frame
 function camStep(dt){const c=$('cam').value;if(!pts.length)return;
   if(c==='ground')groundCam(dt);else if(c==='pad')padCam(dt);else{groundOff();if(c==='follow'&&rec&&rec.plan)chaseOrbit(dt);controls.update();}}
@@ -732,9 +754,9 @@ function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=rende
 function endRec(){if(rec&&rec.plan&&rec.cs){groundOff();$('cam').value=rec.cs.c;camSync();camera.position.copy(rec.cs.p);controls.target.copy(rec.cs.t);camera.fov=50;camera.updateProjectionMatrix();}
   sSpd=0;rec=null;setRes(0);$('exp').textContent='Export video';}
 // cinematic preset: pad cam slow motion, handheld slow motion, chase cam, then handheld to apogee and a little after the parachute opens
-function buildPlan(){const t0=pts[0].t,size=modelLen*(+$('sc').value||1),up=pts.find(p=>p.h>Math.max(30,size*6)),w=Math.min(4,Math.max(1.5,(up?up.t-t0:3)+.6)),
-    dep=ev.RECOVERY_DEVICE_DEPLOYMENT,end=Math.min(tEnd,(dep!==undefined?dep:ev.APOGEE)+4),t3=Math.min(end,t0+w+3.5),sp4=Math.max(1,(end-t3)/45);
-  return [{cam:'pad',t0,t1:t0+w,sp:.25},{cam:'ground',t0,t1:Math.min(end,t0+w+1.5),sp:.25},{cam:'follow',t0,t1:t3,sp:.5},{cam:'ground',t0:t3,t1:end,sp:sp4}].filter(s=>s.t1>s.t0+.05);}
+function buildPlan(){const t0=pts[0].t,size=modelLen*(+$('sc').value||1),up=pts.find(p=>p.h>size*4),w=Math.min(2.2,Math.max(.6,(up?up.t-t0:1.5)+.3)),
+    dep=ev.RECOVERY_DEVICE_DEPLOYMENT,end=Math.min(tEnd,(dep!==undefined?dep:ev.APOGEE)+4),t3=Math.min(end,t0+w+2.2),sp4=Math.max(1,(end-t3)/45);
+  return [{cam:'pad',t0,t1:t0+w,sp:.25},{cam:'ground',t0,t1:Math.min(end,t0+w+.8),sp:.35},{cam:'follow',t0,t1:t3,sp:.6},{cam:'ground',t0:t3,t1:end,sp:sp4}].filter(s=>s.t1>s.t0+.05);}
 // frame by frame time table for the offline render
 function planTimes(plan,fps){const t=[],s=[],v=[];plan.forEach((g,i)=>{const n=Math.ceil((g.t1-g.t0)/g.sp*fps);for(let j=0;j<n;j++){t.push(Math.min(g.t1,g.t0+j*g.sp/fps));s.push(i);v.push(g.sp);}});
   const L=plan.length-1,e=plan[L].t1;for(let j=0;j<Math.round(fps*.5);j++){t.push(e);s.push(L);v.push(plan[L].sp);}return {t,s,sp:v};}

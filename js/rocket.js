@@ -2,7 +2,7 @@
 const flame=new THREE.Group();rocket.add(flame);
 const mkCone=(col,op)=>{const g=new THREE.ConeGeometry(1,1,16,1,true).rotateX(Math.PI).translate(0,-.5,0);
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));};
-const fOut=mkCone(0xff6a14,.8),fIn=mkCone(0xfff0b0,.95);flame.add(fOut,fIn);
+const fOut=mkCone(0xff5a10,.5),fMid=mkCone(0xffa030,.8),fIn=mkCone(0xfff4c8,.95);flame.add(fOut,fMid,fIn);
 // parachute: striped deformable canopy, shroud lines, inflation, swing and collapse
 const chute=new THREE.Group(),CH={R:.55,H:1.3,nr:9,ns:24,NL:12,PM:1.38};
 (()=>{const {nr,ns,NL}=CH,c=document.createElement('canvas');c.width=256;c.height=4;const x=c.getContext('2d');
@@ -32,6 +32,13 @@ function chuteShape(tau,cl,axis){const {R,H,nr,ns,NL,PM}=CH,p=CH.g.attributes.po
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);
   g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
 
+// fluffy smoke puff texture
+const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  for(let i=0;i<14;i++){const a=rn()*6.283,r=rn()*34,cx=64+Math.cos(a)*r,cy=64+Math.sin(a)*r,rad=22+rn()*22,g=x.createRadialGradient(cx,cy,0,cx,cy,rad);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);}
+  x.globalCompositeOperation='destination-in';const m=x.createRadialGradient(64,64,10,64,64,64);m.addColorStop(0,'#fff');m.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=m;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+// flame extras: shock diamonds and a hot glow at the nozzle
+const diam=[0,1,2,3].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flame.add(m);return m;});
+const flameGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xff9040,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6,fog:false}));flame.add(flameGlow);
 // model helpers
 function clearHolder(){while(holder.children.length)holder.remove(holder.children[0]);}
 function setFlame(){holder.position.y=modelLen/2;flame.position.y=0;}
