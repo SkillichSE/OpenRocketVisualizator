@@ -38,19 +38,28 @@ function startLive(o){const [cw,chh]=expSize(),cv=document.createElement('canvas
 async function startFast(o){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
   const cfg={codec:'avc1.640033',width:cw,height:chh,bitrate:(+$('xbr').value||12)*1e6,framerate:fps};let ok=false;try{ok=(await VideoEncoder.isConfigSupported(cfg)).supported;}catch(e){}
   if(!ok){setRes(0);msg('This browser cannot encode H.264 at this size, recording in real time instead');return startLive(o);}
-  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cw,height:chh},fastStart:'in-memory'});
+  let aud=null;if(sndOn()&&window.AudioEncoder&&window.OfflineAudioContext)for(const [c,m] of [['mp4a.40.2','aac'],['opus','opus']]){const a={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(a)).supported){aud={cfg:a,mc:m};break;}}catch(e){}}
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cw,height:chh},audio:aud?{codec:aud.mc,numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory'});
   let err=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e;}});enc.configure(cfg);
   rec={off:true,cv,cx:cv.getContext('2d'),o,vt:0,stop:false};gs.zs=1e9;gs.pp=null;
-  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,n=Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');playing=true;
-  for(let i=0;i<n&&!rec.stop&&!err;i++){T=Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;update();
+  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,n=Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');
+  let abuf=null;if(aud){msg('Rendering sound');try{abuf=await sndRender(fps,n,dtS,t0);}catch(e){abuf=null;}}
+  playing=true;
+  for(let i=0;i<n&&!rec.stop&&!err;i++){T=Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;rec.fr=i+1;update();
     if($('cam').value==='ground')groundCam(1/fps);else{groundOff();controls.update();}
     renderAll();compose();
     const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
     while(enc.encodeQueueSize>8&&!err)await new Promise(r=>setTimeout(r,4));
     if(i%6===0){const p=Math.round(100*i/n);$('exp').textContent='Stop rendering '+p+'%';msg('Rendering video '+p+'%');await new Promise(r=>setTimeout(r));}}
-  playing=false;
-  try{await enc.flush();muxer.finalize();if(!err)saveBlob(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4');}catch(e){err=e;}
-  gs.zs=1e9;gs.pp=null;endRec();msg(err?'Video encoding failed: '+(err.message||err):'Video saved to your downloads');}
+  playing=false;const done=Math.min(n,rec.fr||n);
+  try{await enc.flush();
+    if(abuf&&!err){const ae=new AudioEncoder({output:(c,m)=>muxer.addAudioChunk(c,m),error:e=>{err=e;}});ae.configure(aud.cfg);
+      const L=abuf.getChannelData(0),R=abuf.numberOfChannels>1?abuf.getChannelData(1):L,N=Math.min(abuf.length,Math.round(done/fps*48000));
+      for(let p=0;p<N;p+=4800){const m=Math.min(4800,N-p),d=new Float32Array(m*2);d.set(L.subarray(p,p+m),0);d.set(R.subarray(p,p+m),m);
+        ae.encode(new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(p/48000*1e6),data:d}));}
+      await ae.flush();}
+    muxer.finalize();if(!err)saveBlob(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4');}catch(e){err=e;}
+  gs.zs=1e9;gs.pp=null;endRec();msg(err?'Video encoding failed: '+(err.message||err):sndOn()&&!abuf?'Video saved without sound: this browser cannot encode audio':'Video saved to your downloads');}
 // start recording
 function startRec(){if(rec)return stopRec();if(!pts.length)return msg('Load a flight first');
   const o=expOpts(),fast=$('xmode').value==='fast';

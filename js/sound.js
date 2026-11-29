@@ -1,10 +1,10 @@
 // flight sounds, all synthesized with web audio (no audio files)
-let AC=null,master=null,sdest=null,SN={},sPrev=0,sBurn=false,sIdx=0;
+let AC=null,master=null,sdest=null,SN={},sPrev=0,sBurn=false,sIdx=0,sOff=null;
+const snT=()=>sOff?sOff.t:AC.currentTime;
 const sndOn=()=>$('snd').checked,sClamp=x=>Math.min(1,Math.max(0,x));
 // create the audio graph (needs a user gesture)
-function sndInit(){const AX=window.AudioContext||window.webkitAudioContext;if(AC||!AX)return;
-  AC=new AX();master=AC.createGain();master.gain.value=0;
-  const comp=AC.createDynamicsCompressor();sdest=AC.createMediaStreamDestination();master.connect(comp);comp.connect(AC.destination);comp.connect(sdest);
+function sndGraph(ctx,live){AC=ctx;SN={};master=AC.createGain();master.gain.value=0;
+  const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);if(live){sdest=AC.createMediaStreamDestination();comp.connect(sdest);}
   const mk=brown=>{const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let l=0;
     for(let i=0;i<n;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.5;}else d[i]=w;}return b;};
   SN.WH=mk(false);SN.BR=mk(true);
@@ -17,14 +17,15 @@ function sndInit(){const AX=window.AudioContext||window.webkitAudioContext;if(AC
   const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=37;SN.lfoG=gn(0);lfo.connect(SN.lfoG).connect(SN.gRoar.gain);lfo.start();
 // air rush
   SN.wind=loop(SN.WH);SN.wbp=flt('bandpass',400,.6);SN.gWind=gn(0);SN.wind.connect(SN.wbp).connect(SN.gWind).connect(master);
-  sndSync();}
+}
+function sndInit(){const AX=window.AudioContext||window.webkitAudioContext;if(AC||!AX)return;sndGraph(new AX(),true);sndSync();}
 // one-shot noise burst with a filter sweep
-function burst(dur,type,f0,f1,vol,delay=0,q=.8){if(!AC)return;const t=AC.currentTime+delay,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+function burst(dur,type,f0,f1,vol,delay=0,q=.8){if(!AC)return;const t=snT()+delay,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
   s.buffer=SN.WH;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   s.connect(f).connect(g).connect(master);s.start(t,Math.random());s.stop(t+dur+.05);}
 // one-shot tone
-function tone(f0,f1,dur,vol,delay=0,type='sine'){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();
+function tone(f0,f1,dur,vol,delay=0,type='sine'){if(!AC)return;const t=snT()+delay,o=AC.createOscillator(),g=AC.createGain();
   o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g).connect(master);o.start(t);o.stop(t+dur+.05);}
@@ -34,7 +35,7 @@ const SFX={
   burnout(){burst(.35,'lowpass',1600,180,.4);tone(900,300,.06,.12,0,'square');},
   apogee(){tone(1100,1100,.13,.22);tone(1100,1100,.13,.22,.22);},
   eject(){burst(.14,'highpass',900,900,.9);tone(170,45,.3,.7);burst(.5,'lowpass',900,250,.5,.25);
-    const t=AC.currentTime+.3,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+    const t=snT()+.3,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
     s.buffer=SN.WH;s.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=1;l.frequency.value=11;lg.gain.value=.25;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.25);g.gain.linearRampToValueAtTime(0,t+1.8);
     l.connect(lg).connect(g.gain);s.connect(f).connect(g).connect(master);s.start(t);l.start(t);s.stop(t+1.9);l.stop(t+1.9);},
@@ -42,8 +43,8 @@ const SFX={
 const EVSFX=[['BURNOUT','burnout'],['APOGEE','apogee'],['RECOVERY_DEVICE_DEPLOYMENT','eject'],['GROUND_HIT','land']];
 // called every frame
 function sndTick(){if(!AC||!pts.length)return;
-  const on=sndOn(),vol=(+$('vol').value||0)/100,t=AC.currentTime,spd=+$('spd').value||1;
-  master.gain.setTargetAtTime(on?vol:0,t,.05);if(playing&&AC.state==='suspended')AC.resume();
+  const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=+$('spd').value||1;
+  master.gain.setTargetAtTime(on?vol:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
   while(sIdx>0&&pts[sIdx].t>T)sIdx--;while(sIdx<pts.length-2&&pts[sIdx+1].t<=T)sIdx++;
   const a=pts[sIdx],b=pts[Math.min(sIdx+1,pts.length-1)],k=b.t>a.t?sClamp((T-a.t)/(b.t-a.t)):0,
     th=a.th+(b.th-a.th)*k,sp=a.sp+(b.sp-a.sp)*k,h=a.h+(b.h-a.h)*k,adv=T-sPrev,normal=adv>0&&adv<=.12*spd+.05&&(playing||T>=tEnd),burn=th>1;
@@ -64,3 +65,10 @@ function sndToggle(){$('snd').checked=!sndOn();$('snd').dispatchEvent(new Event(
 $('sndBtn').onclick=sndToggle;$('snd').onchange=()=>{sndSync();sndInit();};
 ['pointerdown','keydown'].forEach(n=>addEventListener(n,sndInit,{passive:true}));
 addEventListener('keydown',e=>{if(e.code==='KeyS'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))sndToggle();});
+// offline render of the whole flight soundtrack, one control step per video frame
+async function sndRender(fps,n,dtS,t0){const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sr*n/fps),sr),sv={AC,master,SN,sdest,sPrev,sBurn,sIdx,T,playing};let buf=null;
+  try{sOff={t:0};sPrev=t0-dtS;sBurn=false;sIdx=0;sndGraph(off,false);playing=true;
+    for(let i=0;i<n;i++){T=Math.min(tEnd,t0+i*dtS);sOff.t=i/fps;sndTick();}
+    buf=await off.startRendering();}
+  finally{sOff=null;AC=sv.AC;master=sv.master;SN=sv.SN;sdest=sv.sdest;sPrev=sv.sPrev;sBurn=sv.sBurn;sIdx=sv.sIdx;T=sv.T;playing=sv.playing;}
+  return buf;}
