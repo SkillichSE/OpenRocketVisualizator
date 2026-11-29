@@ -47,6 +47,9 @@ function setPoints(P,evIn){
 // nose direction per point
   P.forEach(p=>{if(p.zen!==null&&p.az!==null){const z=(elev?90-p.zen:p.zen)*Math.PI/180,az=p.az*Math.PI/180;p.d=new THREE.Vector3(Math.sin(z)*Math.sin(az),Math.cos(z),-Math.sin(z)*Math.cos(az));}
     else if(p.sp>1&&p.vel.length()>.5)p.d=p.vel.clone().normalize();else p.d=prev.clone();prev=p.d;});
+// limit nose turn rate so a jump in the file orientation does not snap the camera
+  {const lim=60*Math.PI/180;let cur=P[0].d.clone();P.forEach((p,i)=>{if(i){const dt=Math.max(p.t-P[i-1].t,1e-4),q=new THREE.Quaternion().setFromUnitVectors(cur,p.d),ang=2*Math.acos(Math.min(1,Math.abs(q.w)));
+    if(ang>lim*dt)q.copy(new THREE.Quaternion().slerp(q,lim*dt/ang));cur.applyQuaternion(q).normalize();}p.d=cur.clone();});}
 // totals and events
   pts=P;T=P[0].t;tEnd=P[P.length-1].t;maxAlt=P.reduce((m,p)=>Math.max(m,p.h),-1e9);maxThr=P.reduce((m,p)=>Math.max(m,p.th),0);
   ev=Object.assign({},evIn);const ap=P.find(p=>p.h===maxAlt);

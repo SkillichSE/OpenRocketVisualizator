@@ -59,22 +59,29 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
 addEventListener('resize',resize);
 
 // handheld ground camera: sloppy operator with lag, shake and sudden zooms
-const gs={on:false,sp:null,sv:null,pts:null,fov:60,fovT:60,aim:new THREE.Vector3(0,1,0),off:[0,0]};
+const gs={on:false,sp:null,sv:null,pts:null,fov:60,fovT:60,aim:new THREE.Vector3(0,1,0),off:[0,0],pp:null,zs:1e9,zd:.4,zf:60,kick:0};
 function groundSite(){const a=pts[0].v,top=pts.reduce((m,p)=>p.h>m.h?p:m,pts[0]).v,end=pts[pts.length-1].v,h=new THREE.Vector3(top.x-a.x+end.x-a.x,0,top.z-a.z+end.z-a.z);
   if(h.length()<5)h.set(1,0,0);h.normalize();const D=Math.min(2500,Math.max(80,ext*.15));return new THREE.Vector3(a.x-h.z*D-h.x*D*.35,1.7,a.z+h.x*D-h.z*D*.35);}
+const hz=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return (x-Math.floor(x))*2-1;};
+const nz=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hz(i+sd*57)*(1-u)+hz(i+1+sd*57)*u;};
 function groundCam(dt){const pos=rocket.position;
-  if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;}
-  if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;}
-  const now=performance.now()/1000,k=Math.PI/180,sh=(f,p)=>Math.sin(now*f+p),d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
+  if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
+  if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
+  const now=performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
   const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
-// operator zooms in a jerk when the rocket gets too small or too big in frame
-  if(want<gs.fovT*.55||want>gs.fovT*1.6){gs.fovT=want<gs.fovT?want*(.75+.3*Math.random()):want;gs.off[0]+=(Math.random()-.5)*.3*gs.fovT*k;gs.off[1]+=(Math.random()-.5)*.3*gs.fovT*k;}
-  gs.fov=Math.exp(Math.log(gs.fov)+(Math.log(gs.fovT)-Math.log(gs.fov))*(1-Math.exp(-dt*11)));
-// aim lags behind the rocket
-  const tgt=pos.clone().sub(gs.sp).normalize(),rate=2.5+3.5*(1-Math.min(1,gs.fov/40));
-  gs.aim.normalize().lerp(tgt,1-Math.exp(-dt*rate)).normalize();gs.off[0]*=Math.exp(-dt*2.2);gs.off[1]*=Math.exp(-dt*2.2);
-  const yaw=(sh(1.3,0)*.5+sh(3.1,1.7)*.3+sh(7.3,.4)*.2)*.45*k+gs.off[0],pit=(sh(1.1,2.1)*.5+sh(2.9,.6)*.3+sh(8.9,1.9)*.2)*.4*k+gs.off[1],rol=(sh(.7,.3)*.6+sh(2.3,1)*.4)*1.1*k;
-  camera.position.copy(gs.sp);camera.position.y+=.04*sh(2.2,0);camera.up.copy(Math.abs(gs.aim.y)>.99?new THREE.Vector3(0,0,-1):UP);
+  if(now>=gs.zs){const q=Math.min(1,(now-gs.zs)/gs.zd),e=q*q*(3-2*q);gs.fov=Math.exp(Math.log(gs.zf)+(Math.log(gs.fovT)-Math.log(gs.zf))*e);if(q>=1)gs.zs=1e9;}
+  else if(gs.zs>1e8&&(want<gs.fovT*.45||want>gs.fovT*1.7)){gs.zf=gs.fov;gs.fovT=want<gs.fovT?want*(.85+.25*Math.random()):want;gs.zs=now+.25+Math.random()*.4;gs.zd=.3+Math.random()*.3;gs.kick=1;}
+  if(gs.kick&&now>=gs.zs){gs.kick=0;gs.off[0]+=(Math.random()-.5)*.14*gs.fov*k;gs.off[1]+=(Math.random()-.5)*.14*gs.fov*k;}
+// operator leads the rocket a little and tracks with a delay
+  const v=gs.pp&&dt>0?pos.clone().sub(gs.pp).divideScalar(dt):new THREE.Vector3();gs.pp=pos.clone();if(v.length()>size*40)v.set(0,0,0);
+  const tgt=pos.clone().addScaledVector(v,.18).sub(gs.sp).normalize(),rate=4.5+2*(1-Math.min(1,gs.fov/40));
+  gs.aim.normalize().lerp(tgt,1-Math.exp(-dt*rate)).normalize();gs.off[0]*=Math.exp(-dt*3);gs.off[1]*=Math.exp(-dt*3);
+// slow framing drift plus fine hand tremor from smooth noise
+  const am=.06+.004*gs.fov,f=gs.fov*k,
+    yaw=(nz(now*.5,1)*.5*f*.18+nz(now*1.8,2)*am*.5+nz(now*8,3)*am*.18)*k*(1)+gs.off[0],
+    pit=(nz(now*.45,4)*.5*f*.15+nz(now*1.6,5)*am*.5+nz(now*7,6)*am*.18)*k+gs.off[1],
+    rol=nz(now*.4,7)*.25*k;
+  camera.position.copy(gs.sp);camera.up.copy(Math.abs(gs.aim.y)>.99?new THREE.Vector3(0,0,-1):UP);
   camera.lookAt(camera.position.clone().add(gs.aim));camera.rotateY(yaw);camera.rotateX(pit);camera.rotateZ(rol);
-  camera.fov=gs.fov*(1+.03*sh(5.7,0));controls.target.copy(camera.position).add(gs.aim);}
+  camera.fov=gs.fov;controls.target.copy(camera.position).add(gs.aim);}
 function groundOff(){if(!gs.on)return;gs.on=false;camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
