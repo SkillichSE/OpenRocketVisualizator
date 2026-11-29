@@ -153,7 +153,7 @@ body.idle #pipTab{opacity:0}
 <div class="grp"><span class="gt">4 Playback</span>
 <button id="exp" class="wide">Export video</button>
 <div class="row"><div><span class="lb">Speed</span><select id="spd"><option value="0.25">×0.25</option><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="4">×4</option><option value="10">×10</option><option value="20">×20</option></select></div>
-<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option></select></div></div></div>
+<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option><option value="ground">Ground (handheld)</option></select></div></div></div>
 </section>
 <details id="s-opt"><summary>Options</summary>
 <div class="sub">Flight</div>
@@ -166,7 +166,7 @@ body.idle #pipTab{opacity:0}
 <label class="ck"><input type="checkbox" id="inside"><span>Show internals (transparent body)</span></label>
 <div class="sub">Onboard camera</div>
 <div class="row"><div><span class="lb">Window</span><select id="bmode"><option value="pip">Corner</option><option value="full">Full screen</option><option value="off">Off</option></select></div>
-<div><span class="lb">Direction</span><select id="cview"><option value="fwd">Forward</option><option value="side">Side</option><option value="down">Down</option><option value="back">Back</option></select></div></div>
+<div><span class="lb">Direction</span><select id="cview"><option value="fwd">Forward</option><option value="side">Side</option><option value="down">Down</option><option value="up">Up</option><option value="back">Back</option></select></div></div>
 <label class="ck"><input type="checkbox" id="stab" checked><span>Stabilize camera roll</span></label>
 <span class="lb">Field of view</span><input id="cfov" type="range" min="30" max="120" value="75">
 <span class="lb">Tilt</span><input id="ctilt" type="range" min="-90" max="90" value="0">
@@ -212,7 +212,7 @@ body.idle #pipTab{opacity:0}
 // helpers and shared vectors
 const UP=new THREE.Vector3(0,1,0),DOWN=new THREE.Vector3(0,-1,0),$=id=>document.getElementById(id),msg=t=>{const m=$('msg');m.textContent=t;m.style.color='';};
 // shared flight state
-let evT=[],tel=null,rec=null,pipR=null,keepSc=false;const mlat=110540;let mlon=111320,lat0=null,lon0=null,csvLL=null;
+let evT=[],tel=null,rec=null,pipR=null,keepSc=false;let mlat=111132,mlon=111320,lat0=null,lon0=null,csvLL=null;
 // more shared state
 let fitC=null,pipHidden=false,pipSlide=0,manualUntil=0,pts=[],ev={},T=0,tEnd=0,maxAlt=0,maxThr=0,ext=500,playing=false,objInfo=null,refDiam=null,modelLen=1.17,bodyR=.03,drop,smoke=[];
 
@@ -235,6 +235,9 @@ const sky=(()=>{const c=document.createElement('canvas');c.width=2;c.height=256;
 const disc=new THREE.Mesh(new THREE.CircleGeometry(3e5,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x6a7a58}));disc.position.y=-3;disc.renderOrder=-200;scene.add(disc);
 // scene groups
 const rocket=new THREE.Group(),holder=new THREE.Group(),world=new THREE.Group(),mapGroup=new THREE.Group();rocket.add(holder);scene.add(rocket,world,mapGroup);
+
+// meters per degree at a latitude (wgs84 series)
+function geoScale(la){const f=la*Math.PI/180;mlat=111132.92-559.82*Math.cos(2*f)+1.175*Math.cos(4*f);mlon=111412.84*Math.cos(f)-93.5*Math.cos(3*f)+.118*Math.cos(5*f);}
 </script>
 <script>
 // engine flame
@@ -334,8 +337,8 @@ function loadCSV(text){const {head,rows,events}=parseCSV(text);
   const gpsOnly=!(ci.e>=0&&ci.n>=0)&&hasLL;let g0=null;const P=[];
   rows.forEach((r,i)=>{const t=ci.t>=0?r[ci.t]:i*.1,h=ci.alt>=0?r[ci.alt]:0;let e=0,n=0;
     if(ci.e>=0&&ci.n>=0){e=r[ci.e];n=r[ci.n];}
-    else if(hasLL){if(!okv(r[ci.lat])||!okv(r[ci.lon])||(!r[ci.lat]&&!r[ci.lon]))return;if(!g0)g0=[r[ci.lat],r[ci.lon]];
-      e=(r[ci.lon]-g0[1])*111320*Math.cos(g0[0]*Math.PI/180);n=(r[ci.lat]-g0[0])*mlat;}
+    else if(hasLL){if(!okv(r[ci.lat])||!okv(r[ci.lon])||(!r[ci.lat]&&!r[ci.lon]))return;if(!g0){g0=[r[ci.lat],r[ci.lon]];geoScale(g0[0]);}
+      e=(r[ci.lon]-g0[1])*mlon;n=(r[ci.lat]-g0[0])*mlat;}
     else if(ci.ld>=0){const d=r[ci.ld],a=(ci.ldir>=0?r[ci.ldir]:0)*Math.PI/180;e=d*Math.sin(a);n=d*Math.cos(a);}
     if(![t,e,n,h].every(okv))return;
     const g=k=>k>=0&&okv(r[k])?r[k]:null;P.push({t,e,n,h,zen:g(ci.zen),az:g(ci.az),th:g(ci.th)||0,rr:g(ci.roll)||0,spd:g(ci.sp),c:r});});
@@ -344,7 +347,7 @@ function loadCSV(text){const {head,rows,events}=parseCSV(text);
 // launch site origin
 function setOrigin(){const a=parseFloat($('lat').value),b=parseFloat($('lon').value);
   if(isFinite(a)&&isFinite(b)){lat0=a;lon0=b;}else if(csvLL){lat0=csvLL[0];lon0=csvLL[1];}else{lat0=lon0=null;}
-  if(lat0!==null)mlon=111320*Math.cos(lat0*Math.PI/180);}
+  if(lat0!==null)geoScale(lat0);}
 
 // prepare trajectory and scene objects
 function setPoints(P,evIn){
@@ -413,6 +416,13 @@ async function buildMap(note=''){while(mapGroup.children.length)mapGroup.remove(
 // put an image on the ground
   const addPlane=(src,w,h,e,n,ord=0)=>{const tex=new THREE.Texture(src);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,depthWrite:false}));m.renderOrder=ord;m.rotation.x=-Math.PI/2;m.position.set(e,-.5,-n);mapGroup.add(m);};
+// tiles are web mercator: place every row at its true latitude so the picture matches the flight meters
+  const addMerc=(cv,x0,x1,y0,y1,lonOf,latOf,ord)=>{const R=64,P=[],U=[],I=[];
+    for(let j=0;j<=R;j++){const v=j/R,la=latOf(y0+v*(y1+1-y0));for(const u of [0,1]){P.push((lonOf(x0+u*(x1+1-x0))-lon0)*mlon,-.5,-(la-lat0)*mlat);U.push(u,1-v);}}
+    for(let j=0;j<R;j++){const a=j*2;I.push(a,a+2,a+1,a+1,a+2,a+3);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+    const tex=new THREE.Texture(cv);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,depthWrite:false,side:THREE.DoubleSide}));m.renderOrder=ord;mapGroup.add(m);};
   msg('Loading map…');
 // google static map
   if(prov==='google'){const key=$('key').value.trim();if(!key)return msg('Enter a Google Maps API key');
@@ -428,7 +438,7 @@ async function buildMap(note=''){while(mapGroup.children.length)mapGroup.remove(
     const cv=document.createElement('canvas');cv.width=(x1-x0+1)*256;cv.height=(y1-y0+1)*256;const cx=cv.getContext('2d');cx.fillStyle='#6a7a58';cx.fillRect(0,0,cv.width,cv.height);
     const jobs=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push(loadImg(TILES[pv](z,x,y)).then(im=>{if(im)cx.drawImage(im,(x-x0)*256,(y-y0)*256);return !!im;}));
     ok=(await Promise.all(jobs)).filter(Boolean).length;tot=jobs.length;
-    if(ok){const W=lonOf(x1+1),E=lonOf(x0),N=latOf(y0),Sg=latOf(y1+1);addPlane(cv,(W-E)*mlon,(N-Sg)*mlat,((W+E)/2-lon0)*mlon,((N+Sg)/2-lat0)*mlat,ord);break;}}
+    if(ok){addMerc(cv,x0,x1,y0,y1,lonOf,latOf,ord);break;}}
   return {used,ok,tot};};
 // several rings for far coverage
   const RG=[[1,2048],[5,1536],[25,1024],[125,768]].filter(([f],i)=>i===0||S*f<=6e5),out=await Promise.all(RG.map(([f,r],i)=>mosaic(S*f,r,-1-i))),{used,ok,tot}=out[0];
@@ -533,7 +543,9 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const mode=$('cview').value,L=modelLen,ref=Math.abs(dir.y)>.99?new THREE.Vector3(0,0,1):UP.clone(),r0=new THREE.Vector3().crossVectors(dir,ref).normalize(),u0=new THREE.Vector3().crossVectors(r0,dir).normalize(),rr=$('stab').checked?0:roll,right=r0.clone().applyAxisAngle(dir,rr),upv=u0.clone().applyAxisAngle(dir,rr);
   let at,look,up;if(mode==='fwd'||mode==='back'){at=pos.clone().addScaledVector(right,bodyR*1.7).addScaledVector(dir,L*.8);look=mode==='fwd'?dir.clone():dir.clone().negate();up=upv;}
   else if(mode==='side'){at=pos.clone().addScaledVector(right,bodyR+.01).addScaledVector(dir,L*.7);look=right.clone();up=dir.clone();}
-  else{at=pos.clone().addScaledVector(dir,L*.5);look=DOWN.clone();const h=dir.clone().setY(0);up=h.length()>.1?h.normalize():upv.clone().setY(0).normalize();if(up.lengthSq()<.5)up.set(0,0,-1);}
+  else{const sg=mode==='up'?1:-1;at=pos.clone().addScaledVector(dir,L*.3).addScaledVector(right,bodyR*5+L*.04);
+    const toBody=pos.clone().addScaledVector(dir,-sg*L*.1).sub(at).normalize();look=new THREE.Vector3(0,sg,0).addScaledVector(toBody,.35).normalize();
+    const h=dir.clone().setY(0);up=h.length()>.1?h.normalize():upv.clone().setY(0).normalize();if(up.lengthSq()<.5)up.set(0,0,-1);if(sg>0)up.negate();}
   camB.position.copy(at);camB.up.copy(up);camB.lookAt(at.clone().add(look));camB.rotateX((+$('ctilt').value||0)*Math.PI/180);
 // telemetry text
   const ph=phase(),idle=!playing&&T<=pts[0].t+.001;$('hP').textContent=!playing&&!idle&&T<tEnd?ph+' · PAUSED':ph;const s=Math.max(0,T-pts[0].t)|0,p2=n=>String(n).padStart(2,'0'),pr=(T-pts[0].t)/((tEnd-pts[0].t)||1),nf=x=>Math.round(x).toLocaleString('en-US');
@@ -542,11 +554,11 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
 // render main view and small window (onboard corner, or external when onboard is full screen)
 function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfov').value||75;cam.updateProjectionMatrix();
   renderer.setScissorTest(true);renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);sky.position.copy(cam.position);
-  if(onboard){const chv=chute.visible,sc=+$('sc').value||1;rocket.scale.setScalar(1);rocket.visible=$('cview').value!=='down';chute.visible=false;
+  if(onboard){const chv=chute.visible,sc=+$('sc').value||1;rocket.scale.setScalar(1);rocket.visible=true;chute.visible=false;
     renderer.render(scene,cam);rocket.visible=true;rocket.scale.setScalar(sc);chute.visible=chv;}
   else renderer.render(scene,cam);renderer.setScissorTest(false);}
 function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has,W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
-  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full;
+  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground';
   pipSlide+=((pipHidden?1:0)-pipSlide)*.2;if(Math.abs((pipHidden?1:0)-pipSlide)<.002)pipSlide=pipHidden?1:0;
   if(full)drawView(camB,0,0,W,H,true);else{camera.aspect=W/H;camera.updateProjectionMatrix();sky.position.copy(camera.position);renderer.render(scene,camera);}
   if(pip){const w=Math.min(W*(+$('psz').value||34)/100,900),h=w*9/16,x0=W-w-10,x=x0+pipSlide*(w+10),y=H-h-64,top=64;
@@ -563,10 +575,31 @@ let pipRect=null;
 let last=performance.now();
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   if(pts.length){if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
-  controls.update();renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
+  if(pts.length&&$('cam').value==='ground')groundCam(dt);else{groundOff();controls.update();}renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
 // resize
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
+
+// handheld ground camera: sloppy operator with lag, shake and sudden zooms
+const gs={on:false,sp:null,sv:null,pts:null,fov:60,fovT:60,aim:new THREE.Vector3(0,1,0),off:[0,0]};
+function groundSite(){const a=pts[0].v,top=pts.reduce((m,p)=>p.h>m.h?p:m,pts[0]).v,end=pts[pts.length-1].v,h=new THREE.Vector3(top.x-a.x+end.x-a.x,0,top.z-a.z+end.z-a.z);
+  if(h.length()<5)h.set(1,0,0);h.normalize();const D=Math.min(2500,Math.max(80,ext*.15));return new THREE.Vector3(a.x-h.z*D-h.x*D*.35,1.7,a.z+h.x*D-h.z*D*.35);}
+function groundCam(dt){const pos=rocket.position;
+  if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;}
+  if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;}
+  const now=performance.now()/1000,k=Math.PI/180,sh=(f,p)=>Math.sin(now*f+p),d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
+  const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
+// operator zooms in a jerk when the rocket gets too small or too big in frame
+  if(want<gs.fovT*.55||want>gs.fovT*1.6){gs.fovT=want<gs.fovT?want*(.75+.3*Math.random()):want;gs.off[0]+=(Math.random()-.5)*.3*gs.fovT*k;gs.off[1]+=(Math.random()-.5)*.3*gs.fovT*k;}
+  gs.fov=Math.exp(Math.log(gs.fov)+(Math.log(gs.fovT)-Math.log(gs.fov))*(1-Math.exp(-dt*11)));
+// aim lags behind the rocket
+  const tgt=pos.clone().sub(gs.sp).normalize(),rate=2.5+3.5*(1-Math.min(1,gs.fov/40));
+  gs.aim.normalize().lerp(tgt,1-Math.exp(-dt*rate)).normalize();gs.off[0]*=Math.exp(-dt*2.2);gs.off[1]*=Math.exp(-dt*2.2);
+  const yaw=(sh(1.3,0)*.5+sh(3.1,1.7)*.3+sh(7.3,.4)*.2)*.45*k+gs.off[0],pit=(sh(1.1,2.1)*.5+sh(2.9,.6)*.3+sh(8.9,1.9)*.2)*.4*k+gs.off[1],rol=(sh(.7,.3)*.6+sh(2.3,1)*.4)*1.1*k;
+  camera.position.copy(gs.sp);camera.position.y+=.04*sh(2.2,0);camera.up.copy(Math.abs(gs.aim.y)>.99?new THREE.Vector3(0,0,-1):UP);
+  camera.lookAt(camera.position.clone().add(gs.aim));camera.rotateY(yaw);camera.rotateX(pit);camera.rotateZ(rol);
+  camera.fov=gs.fov*(1+.03*sh(5.7,0));controls.target.copy(camera.position).add(gs.aim);}
+function groundOff(){if(!gs.on)return;gs.on=false;camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
 </script>
 <script>
 // draw frame with telemetry overlay
@@ -742,8 +775,9 @@ function runDemo(){const P=[];let t=0,h=0,v=0,e=0,n=0,ap=false;csvLL=null;
 // coordinate input
 $('lat').onchange=$('lon').onchange=e=>{const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);if(m&&e.target.id==='lat'){$('lat').value=m[1];$('lon').value=m[2];}syncSel();};
 // camera toggle button
-const camSync=()=>{$('camL').textContent=$('cam').value==='follow'?'Follow':'Free';};
-function toggleCam(){$('cam').value=$('cam').value==='follow'?'free':'follow';camSync();}
+const CAMS=['free','follow','ground'],CAML={free:'Free',follow:'Follow',ground:'Ground'};
+const camSync=()=>{$('camL').textContent=CAML[$('cam').value]||'Free';};
+function toggleCam(){$('cam').value=CAMS[(CAMS.indexOf($('cam').value)+1)%CAMS.length];camSync();}
 $('camBtn').onclick=toggleCam;$('cam').onchange=camSync;
 
 // start render loop after all modules load

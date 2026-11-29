@@ -1,7 +1,7 @@
 // helpers and shared vectors
 const UP=new THREE.Vector3(0,1,0),DOWN=new THREE.Vector3(0,-1,0),$=id=>document.getElementById(id),msg=t=>{const m=$('msg');m.textContent=t;m.style.color='';};
 // shared flight state
-let evT=[],tel=null,rec=null,pipR=null,keepSc=false;const mlat=110540;let mlon=111320,lat0=null,lon0=null,csvLL=null;
+let evT=[],tel=null,rec=null,pipR=null,keepSc=false;let mlat=111132,mlon=111320,lat0=null,lon0=null,csvLL=null;
 // more shared state
 let fitC=null,pipHidden=false,pipSlide=0,manualUntil=0,pts=[],ev={},T=0,tEnd=0,maxAlt=0,maxThr=0,ext=500,playing=false,objInfo=null,refDiam=null,modelLen=1.17,bodyR=.03,drop,smoke=[];
 
@@ -24,3 +24,6 @@ const sky=(()=>{const c=document.createElement('canvas');c.width=2;c.height=256;
 const disc=new THREE.Mesh(new THREE.CircleGeometry(3e5,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x6a7a58}));disc.position.y=-3;disc.renderOrder=-200;scene.add(disc);
 // scene groups
 const rocket=new THREE.Group(),holder=new THREE.Group(),world=new THREE.Group(),mapGroup=new THREE.Group();rocket.add(holder);scene.add(rocket,world,mapGroup);
+
+// meters per degree at a latitude (wgs84 series)
+function geoScale(la){const f=la*Math.PI/180;mlat=111132.92-559.82*Math.cos(2*f)+1.175*Math.cos(4*f);mlon=111412.84*Math.cos(f)-93.5*Math.cos(3*f)+.118*Math.cos(5*f);}

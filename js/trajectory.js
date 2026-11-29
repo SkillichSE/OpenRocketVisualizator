@@ -20,8 +20,8 @@ function loadCSV(text){const {head,rows,events}=parseCSV(text);
   const gpsOnly=!(ci.e>=0&&ci.n>=0)&&hasLL;let g0=null;const P=[];
   rows.forEach((r,i)=>{const t=ci.t>=0?r[ci.t]:i*.1,h=ci.alt>=0?r[ci.alt]:0;let e=0,n=0;
     if(ci.e>=0&&ci.n>=0){e=r[ci.e];n=r[ci.n];}
-    else if(hasLL){if(!okv(r[ci.lat])||!okv(r[ci.lon])||(!r[ci.lat]&&!r[ci.lon]))return;if(!g0)g0=[r[ci.lat],r[ci.lon]];
-      e=(r[ci.lon]-g0[1])*111320*Math.cos(g0[0]*Math.PI/180);n=(r[ci.lat]-g0[0])*mlat;}
+    else if(hasLL){if(!okv(r[ci.lat])||!okv(r[ci.lon])||(!r[ci.lat]&&!r[ci.lon]))return;if(!g0){g0=[r[ci.lat],r[ci.lon]];geoScale(g0[0]);}
+      e=(r[ci.lon]-g0[1])*mlon;n=(r[ci.lat]-g0[0])*mlat;}
     else if(ci.ld>=0){const d=r[ci.ld],a=(ci.ldir>=0?r[ci.ldir]:0)*Math.PI/180;e=d*Math.sin(a);n=d*Math.cos(a);}
     if(![t,e,n,h].every(okv))return;
     const g=k=>k>=0&&okv(r[k])?r[k]:null;P.push({t,e,n,h,zen:g(ci.zen),az:g(ci.az),th:g(ci.th)||0,rr:g(ci.roll)||0,spd:g(ci.sp),c:r});});
@@ -30,7 +30,7 @@ function loadCSV(text){const {head,rows,events}=parseCSV(text);
 // launch site origin
 function setOrigin(){const a=parseFloat($('lat').value),b=parseFloat($('lon').value);
   if(isFinite(a)&&isFinite(b)){lat0=a;lon0=b;}else if(csvLL){lat0=csvLL[0];lon0=csvLL[1];}else{lat0=lon0=null;}
-  if(lat0!==null)mlon=111320*Math.cos(lat0*Math.PI/180);}
+  if(lat0!==null)geoScale(lat0);}
 
 // prepare trajectory and scene objects
 function setPoints(P,evIn){

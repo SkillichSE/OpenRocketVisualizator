@@ -17,6 +17,13 @@ async function buildMap(note=''){while(mapGroup.children.length)mapGroup.remove(
 // put an image on the ground
   const addPlane=(src,w,h,e,n,ord=0)=>{const tex=new THREE.Texture(src);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,depthWrite:false}));m.renderOrder=ord;m.rotation.x=-Math.PI/2;m.position.set(e,-.5,-n);mapGroup.add(m);};
+// tiles are web mercator: place every row at its true latitude so the picture matches the flight meters
+  const addMerc=(cv,x0,x1,y0,y1,lonOf,latOf,ord)=>{const R=64,P=[],U=[],I=[];
+    for(let j=0;j<=R;j++){const v=j/R,la=latOf(y0+v*(y1+1-y0));for(const u of [0,1]){P.push((lonOf(x0+u*(x1+1-x0))-lon0)*mlon,-.5,-(la-lat0)*mlat);U.push(u,1-v);}}
+    for(let j=0;j<R;j++){const a=j*2;I.push(a,a+2,a+1,a+1,a+2,a+3);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+    const tex=new THREE.Texture(cv);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,depthWrite:false,side:THREE.DoubleSide}));m.renderOrder=ord;mapGroup.add(m);};
   msg('Loading map…');
 // google static map
   if(prov==='google'){const key=$('key').value.trim();if(!key)return msg('Enter a Google Maps API key');
@@ -32,7 +39,7 @@ async function buildMap(note=''){while(mapGroup.children.length)mapGroup.remove(
     const cv=document.createElement('canvas');cv.width=(x1-x0+1)*256;cv.height=(y1-y0+1)*256;const cx=cv.getContext('2d');cx.fillStyle='#6a7a58';cx.fillRect(0,0,cv.width,cv.height);
     const jobs=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push(loadImg(TILES[pv](z,x,y)).then(im=>{if(im)cx.drawImage(im,(x-x0)*256,(y-y0)*256);return !!im;}));
     ok=(await Promise.all(jobs)).filter(Boolean).length;tot=jobs.length;
-    if(ok){const W=lonOf(x1+1),E=lonOf(x0),N=latOf(y0),Sg=latOf(y1+1);addPlane(cv,(W-E)*mlon,(N-Sg)*mlat,((W+E)/2-lon0)*mlon,((N+Sg)/2-lat0)*mlat,ord);break;}}
+    if(ok){addMerc(cv,x0,x1,y0,y1,lonOf,latOf,ord);break;}}
   return {used,ok,tot};};
 // several rings for far coverage
   const RG=[[1,2048],[5,1536],[25,1024],[125,768]].filter(([f],i)=>i===0||S*f<=6e5),out=await Promise.all(RG.map(([f,r],i)=>mosaic(S*f,r,-1-i))),{used,ok,tot}=out[0];

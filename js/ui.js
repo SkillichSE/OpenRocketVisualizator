@@ -39,8 +39,9 @@ function runDemo(){const P=[];let t=0,h=0,v=0,e=0,n=0,ap=false;csvLL=null;
 // coordinate input
 $('lat').onchange=$('lon').onchange=e=>{const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);if(m&&e.target.id==='lat'){$('lat').value=m[1];$('lon').value=m[2];}syncSel();};
 // camera toggle button
-const camSync=()=>{$('camL').textContent=$('cam').value==='follow'?'Follow':'Free';};
-function toggleCam(){$('cam').value=$('cam').value==='follow'?'free':'follow';camSync();}
+const CAMS=['free','follow','ground'],CAML={free:'Free',follow:'Follow',ground:'Ground'};
+const camSync=()=>{$('camL').textContent=CAML[$('cam').value]||'Free';};
+function toggleCam(){$('cam').value=CAMS[(CAMS.indexOf($('cam').value)+1)%CAMS.length];camSync();}
 $('camBtn').onclick=toggleCam;$('cam').onchange=camSync;
 
 // start render loop after all modules load
