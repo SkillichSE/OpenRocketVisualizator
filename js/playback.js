@@ -15,7 +15,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   chute.visible=dep!==undefined&&T>=dep;if(chute.visible){chute.position.copy(pos).addScaledVector(dir,modelLen*sc);chute.scale.setScalar(modelLen*sc*Math.min(1,.2+.8*(T-dep)/1.5));}
 // trail and ground line
   world.children[1].geometry.setDrawRange(0,i+2);
-  {const lo=rec&&rec.o&&!rec.o.lines;world.children[0].visible=!lo&&$('lnPath').checked;world.children[1].visible=!lo&&$('lnTrail').checked;drop.visible=!lo&&$('lnDrop').checked;}
+  {const r=rec&&rec.o,L=(i,k)=>r?r[k]:$(i).checked;world.children[0].visible=L('lnPath','path');world.children[1].visible=L('lnTrail','trail');drop.visible=L('lnDrop','drop');}
   const dp=drop.geometry.attributes.position;dp.setXYZ(0,pos.x,pos.y,pos.z);dp.setXYZ(1,pos.x,0,pos.z);dp.needsUpdate=true;
 // follow camera
   if($('cam').value==='follow'){const dl=pos.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);}

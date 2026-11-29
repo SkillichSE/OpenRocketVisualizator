@@ -18,7 +18,9 @@ function compose(){const c=renderer.domElement,o=rec.o,ov=o.ov,w=rec.cv.width,h=
     x.fillStyle='rgba(255,255,255,.3)';x.fillRect(x0,yT-u,mw,2*u);x.fillStyle=W;x.fillRect(x0,yT-u,hx-x0,2*u);x.fillRect(hx-1.5*u,yT-8*u,3*u,16*u);
     evT.forEach(([n,t,d,L])=>{const q=X(t);if(q<-.02||q>1.02)return;const px=x0+mw*q;x.save();x.translate(px,yT);x.rotate(Math.PI/4);x.fillStyle=tel.tt>=t?W:'#000';x.strokeStyle=W;x.lineWidth=u;x.fillRect(-4*u,-4*u,8*u,8*u);x.strokeRect(-4*u,-4*u,8*u,8*u);x.restore();if(L.vis)tx(n,px,L.up?yT-14*u:yT+24*u,10,500,M,'center',1.4);});}}
 // export options
-const expOpts=()=>{const g=i=>$(i).checked;return {ov:g('xov'),tel:g('xTel'),hud:g('xHud'),timer:g('xTimer'),track:g('xTrack'),name:g('xName'),pip:g('xPip'),lines:g('xLines')};};
+const expOpts=()=>{const g=i=>$(i).checked,o={tel:g('xTel'),hud:g('xHud'),timer:g('xTimer'),track:g('xTrack'),name:g('xName'),pip:g('xPip'),path:g('xPath'),trail:g('xTrail'),drop:g('xDrop')};o.ov=o.tel||o.hud||o.timer||o.track||o.name||o.pip;return o;};
+// video interface presets
+const xIds=['xName','xTel','xHud','xTimer','xTrack','xPip','xPath','xTrail','xDrop'],xSet=v=>{xIds.forEach(i=>{$(i).checked=v;$(i).dispatchEvent(new Event('change',{bubbles:true}));});};$('xAll').onclick=()=>xSet(true);$('xNone').onclick=()=>xSet(false);
 function setRes(w){renderer.setPixelRatio(w>0?w/innerWidth:devicePixelRatio);renderer.setSize(innerWidth,innerHeight);}
 function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=renderer.domElement,cw=(r==='win'?Math.min(c.width,1920):c.width)&~1;return [cw,Math.round(cw*c.height/c.width)&~1];}
 function endRec(){rec=null;setRes(0);$('exp').textContent='Export video';}

@@ -66,20 +66,23 @@
 <label class="ck"><input type="checkbox" id="snd" checked><span>Flight sounds (S)</span></label>
 <span class="lb">Volume</span><input id="vol" type="range" min="0" max="100" value="70">
 </details>
-<details id="s-exp"><summary>Video export</summary>
+<details id="s-exp" open><summary>Video export</summary>
 <div class="row"><div><span class="lb">Render</span><select id="xmode"><option value="fast">Fast, offline</option><option value="live">Real time, with sound</option></select></div>
 <div><span class="lb">Width</span><select id="xres"><option value="win">Window (max 1920)</option><option value="1280">1280</option><option value="1920">1920</option><option value="2560">2560</option><option value="3840">3840</option></select></div></div>
 <div class="row"><div><span class="lb">FPS</span><select id="xfps"><option value="30">30</option><option value="60">60</option></select></div>
 <div><span class="lb">Quality</span><select id="xbr"><option value="6">Low</option><option value="12" selected>Medium</option><option value="25">High</option><option value="50">Max</option></select></div></div>
-<div class="sub">In the video</div>
-<label class="ck"><input type="checkbox" id="xLines" checked><span>Flight lines</span></label>
-<label class="ck"><input type="checkbox" id="xPip" checked><span>Small onboard window</span></label>
-<label class="ck"><input type="checkbox" id="xov" checked><span>Interface overlay (off = clean 3D)</span></label>
+<div class="sub">Video interface (separate from the screen)</div>
 <label class="ck"><input type="checkbox" id="xName" checked><span>Mission name</span></label>
 <label class="ck"><input type="checkbox" id="xTel" checked><span>Telemetry panels</span></label>
 <label class="ck"><input type="checkbox" id="xHud" checked><span>Speed and altitude</span></label>
 <label class="ck"><input type="checkbox" id="xTimer" checked><span>Timer and phase</span></label>
 <label class="ck"><input type="checkbox" id="xTrack" checked><span>Timeline</span></label>
+<label class="ck"><input type="checkbox" id="xPip" checked><span>Small onboard window</span></label>
+<div class="sub">Lines in the video</div>
+<label class="ck"><input type="checkbox" id="xPath" checked><span>Full flight path</span></label>
+<label class="ck"><input type="checkbox" id="xTrail" checked><span>Flown trail</span></label>
+<label class="ck"><input type="checkbox" id="xDrop" checked><span>Ground drop line</span></label>
+<div class="row" style="margin-top:14px"><button id="xAll">Select all</button><button id="xNone">Clean 3D only</button></div>
 </details>
 <div class="foot"><button id="wipe" class="wide">Reset all saved data</button>
 <p>Made by Ski's Team</p></div>
