@@ -19,19 +19,18 @@
 <div class="grp"><span class="gt">Demo</span>
 <button id="demoBtn" class="wide">Load demo flight</button>
 <div class="st">da3.csv + da.obj · 52.99141, 62.99972</div></div>
-<div class="grp"><span class="gt">1 Flight CSV</span>
+<div class="grp"><span class="gt">Flight CSV</span>
 <div class="blk"><input type="file" id="fcsv" accept=".csv,.txt"><label class="btn" for="fcsv">Choose CSV</label></div>
 <div class="st" id="stF">No flight loaded</div></div>
-<div class="grp"><span class="gt">2 Rocket model OBJ</span>
+<div class="grp"><span class="gt">Rocket model OBJ</span>
 <div class="blk"><input type="file" id="fobj" accept=".obj,.mtl" multiple><label class="btn" for="fobj">Choose OBJ + MTL</label></div>
 <div class="st" id="stM">Default model</div></div>
-<div class="grp"><span class="gt">3 Map</span>
+<div class="grp"><span class="gt">Map</span>
 <button id="pick" class="wide">Pick launch site</button>
 <div class="st" id="stL">No launch site</div></div>
-<div class="grp"><span class="gt">4 Playback</span>
-<button id="exp" class="wide">Export video</button>
+<div class="grp"><span class="gt">Playback</span>
 <div class="row"><div><span class="lb">Speed</span><select id="spd"><option value="0.25">×0.25</option><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="4">×4</option><option value="10">×10</option><option value="20">×20</option></select></div>
-<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option><option value="ground">Ground (handheld)</option></select></div></div></div>
+<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option><option value="ground">Ground (handheld)</option><option value="pad">Pad (GoPro, static)</option></select></div></div></div>
 </section>
 <details id="s-opt"><summary>Options</summary>
 <div class="sub">Flight</div>
@@ -49,6 +48,8 @@
 <span class="lb">Field of view</span><input id="cfov" type="range" min="30" max="120" value="75">
 <span class="lb">Tilt</span><input id="ctilt" type="range" min="-90" max="90" value="0">
 <span class="lb">Corner window size</span><input id="psz" type="range" min="20" max="60" value="34">
+<div class="sub">Handheld camera</div>
+<span class="lb">Max zoom</span><input id="gzoom" type="range" min="1" max="100" value="75">
 <div class="sub">Display</div>
 <div class="sub">Lines</div>
 <label class="ck"><input type="checkbox" id="lnPath" checked><span>Full flight path</span></label>
@@ -67,6 +68,8 @@
 <span class="lb">Volume</span><input id="vol" type="range" min="0" max="100" value="70">
 </details>
 <details id="s-exp" open><summary>Video export</summary>
+<div class="xrow"><button id="exp">Export video</button><button id="expP" title="Cinematic preset: pad cam slow-mo, handheld slow-mo, chase cam, then handheld to apogee and parachute" aria-label="Cinematic preset">★</button></div>
+<div class="st">★ preset: pad cam (slow-mo), handheld (slow-mo), chase cam, then handheld to apogee, stops after the parachute opens</div>
 <div class="row"><div><span class="lb">Render</span><select id="xmode"><option value="fast">Fast, offline</option><option value="live">Real time, with sound</option></select></div>
 <div><span class="lb">Width</span><select id="xres"><option value="win">Window (max 1920)</option><option value="1280">1280</option><option value="1920">1920</option><option value="2560">2560</option><option value="3840">3840</option></select></div></div>
 <div class="row"><div><span class="lb">FPS</span><select id="xfps"><option value="30">30</option><option value="60">60</option></select></div>

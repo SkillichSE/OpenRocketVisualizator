@@ -73,6 +73,7 @@ body.idle #top,body.idle #ctl{opacity:0;pointer-events:none}body.idle{cursor:non
 .blk{display:flex;gap:8px;margin-top:2px}.blk>*{flex:1;text-align:center}
 .btn{display:block;border:1px solid var(--l);padding:8px 14px;cursor:pointer}.btn:hover{border-color:var(--w);background:rgba(255,255,255,.1)}
 .wide{width:100%;margin-top:8px}
+.xrow{display:flex;gap:8px;margin:4px 0 0}.xrow button{padding:10px 8px}#exp{flex:4;min-width:0}#expP{flex:1;min-width:0;font-size:16px}
 .st{margin-top:8px;font-size:11px;color:var(--m);text-transform:none;letter-spacing:.03em;word-break:break-all}
 #panel #pick.on{border-color:#fff;background:rgba(255,255,255,.15)}
 .foot{padding:16px 18px}.foot p{margin:12px 0 0;font-size:11px;line-height:1.6;color:var(--m);text-transform:none;letter-spacing:.03em}

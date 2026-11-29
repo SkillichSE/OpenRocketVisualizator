@@ -51,9 +51,11 @@ function setPoints(P,evIn){
   {const lim=60*Math.PI/180;let cur=P[0].d.clone();P.forEach((p,i)=>{if(i){const dt=Math.max(p.t-P[i-1].t,1e-4),q=new THREE.Quaternion().setFromUnitVectors(cur,p.d),ang=2*Math.acos(Math.min(1,Math.abs(q.w)));
     if(ang>lim*dt)q.copy(new THREE.Quaternion().slerp(q,lim*dt/ang));cur.applyQuaternion(q).normalize();}p.d=cur.clone();});}
 // totals and events
-  pts=P;T=P[0].t;tEnd=P[P.length-1].t;maxAlt=P.reduce((m,p)=>Math.max(m,p.h),-1e9);maxThr=P.reduce((m,p)=>Math.max(m,p.th),0);
+  pts=P;T=P[0].t;tEnd=P[P.length-1].t;const tLast=tEnd;maxAlt=P.reduce((m,p)=>Math.max(m,p.h),-1e9);maxThr=P.reduce((m,p)=>Math.max(m,p.th),0);
   ev=Object.assign({},evIn);const ap=P.find(p=>p.h===maxAlt);
-  if(ev.APOGEE===undefined)ev.APOGEE=ap.t;if(ev.GROUND_HIT===undefined)ev.GROUND_HIT=tEnd;
+  if(ev.APOGEE===undefined)ev.APOGEE=ap.t;if(ev.GROUND_HIT===undefined)ev.GROUND_HIT=tLast;
+  {const q=P.slice(-12),h=new THREE.Vector3();q.forEach(p=>h.add(new THREE.Vector3(p.vel.x,0,p.vel.z)));if(h.length()<.05)h.set(P[P.length-1].v.x-P[0].v.x,0,P[P.length-1].v.z-P[0].v.z);if(h.length()<.05)h.set(1,0,0);landDir=h.normalize();}
+  tEnd=tLast+5;
   if(ev.BURNOUT===undefined&&maxThr>1)ev.BURNOUT=P.filter(p=>p.th>1).pop().t;
   if(ev.RECOVERY_DEVICE_DEPLOYMENT===undefined&&ev.EJECTION_CHARGE!==undefined)ev.RECOVERY_DEVICE_DEPLOYMENT=ev.EJECTION_CHARGE;
 // fit camera to flight
@@ -70,6 +72,7 @@ function setPoints(P,evIn){
   P.forEach(p=>{if(p.th>1&&p.t-lt>=.05){lt=p.t;smoke.push({t:p.t,v:p.v.clone(),big:p.h<40?3:1});}});
   if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push({t:d.t,v:d.v.clone(),big:2.5});}
   if(smoke.length>500)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/500)===0);
+  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push({t:ev.GROUND_HIT+i*.05,v:new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),big:2.2});}}
   smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xe2e2e2,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
   camera.near=Math.max(.1,ext/5000);camera.updateProjectionMatrix();fitC=c.clone();controls.maxDistance=ext*4;controls.minDistance=Math.max(.3,ext*.001);resetView();
 // timeline event ticks
@@ -77,7 +80,7 @@ function setPoints(P,evIn){
   if(maxThr>1){let bq=0,bt;P.forEach(p=>{if(p.t<=ev.APOGEE&&p.t>T0+.5){const q=1.225*Math.exp(-p.h/8500)*p.sp*p.sp;if(q>bq){bq=q;bt=p.t;}}});if(bt!==undefined&&bt<(ev.BURNOUT??ev.APOGEE)+30)ev.MAXQ=bt;}
   [['LIFTOFF',T0],['MAX Q',ev.MAXQ],['MECO',ev.BURNOUT],['APOGEE',ev.APOGEE],['PARACHUTE',ev.RECOVERY_DEVICE_DEPLOYMENT],['LANDING',ev.GROUND_HIT]].filter(x=>x[1]!==undefined).sort((x,y)=>x[1]-y[1]).forEach(([n,t])=>{const d=document.createElement('button');d.className='tick';d.innerHTML='<i></i><span>'+n+'</span>';d.title=n+' T+'+(t-T0).toFixed(1)+' s';d.onclick=()=>{T=t;};evT.push([n,t,d,{vis:true,up:true}]);tk.appendChild(d);});tlReset();buildTel();
   setOrigin();let note='';if(csvLL&&!isFinite(parseFloat($('lat').value))&&Math.abs(csvLL[0]-28.61)<.01&&Math.abs(csvLL[1]+80.6)<.02)note=' CSV start is the default OpenRocket site (Cape Canaveral): enter your own coordinates and press Update map.';
-  msg(`${P.length} points, apogee ${maxAlt.toFixed(0)} m, ${(tEnd-P[0].t).toFixed(0)} s.${note}`);buildMap(note);}
+  msg(`${P.length} points, apogee ${maxAlt.toFixed(0)} m, ${(tLast-P[0].t).toFixed(0)} s.${note}`);buildMap(note);}
 
 // restore the default camera view
 function resetView(){if(!fitC)return;controls.target.copy(fitC);camera.position.set(fitC.x+ext*.9,fitC.y+ext*.5,fitC.z+ext*.9);}

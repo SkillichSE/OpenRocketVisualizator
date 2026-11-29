@@ -5,6 +5,7 @@ let evT=[],tel=null,rec=null,pipR=null,keepSc=false;let mlat=111132,mlon=111320,
 // more shared state
 let fitC=null,pipHidden=false,pipSlide=0,manualUntil=0,pts=[],ev={},T=0,tEnd=0,maxAlt=0,maxThr=0,ext=500,playing=false,objInfo=null,refDiam=null,modelLen=1.17,bodyR=.03,drop,smoke=[];
 
+let landDir=new THREE.Vector3(1,0,0),thNow=0,sSpd=0;
 // renderer
 const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
 renderer.setPixelRatio(devicePixelRatio);renderer.outputEncoding=THREE.sRGBEncoding;$('view').appendChild(renderer.domElement);

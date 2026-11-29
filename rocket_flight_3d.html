@@ -82,6 +82,7 @@ body.idle #top,body.idle #ctl{opacity:0;pointer-events:none}body.idle{cursor:non
 .blk{display:flex;gap:8px;margin-top:2px}.blk>*{flex:1;text-align:center}
 .btn{display:block;border:1px solid var(--l);padding:8px 14px;cursor:pointer}.btn:hover{border-color:var(--w);background:rgba(255,255,255,.1)}
 .wide{width:100%;margin-top:8px}
+.xrow{display:flex;gap:8px;margin:4px 0 0}.xrow button{padding:10px 8px}#exp{flex:4;min-width:0}#expP{flex:1;min-width:0;font-size:16px}
 .st{margin-top:8px;font-size:11px;color:var(--m);text-transform:none;letter-spacing:.03em;word-break:break-all}
 #panel #pick.on{border-color:#fff;background:rgba(255,255,255,.15)}
 .foot{padding:16px 18px}.foot p{margin:12px 0 0;font-size:11px;line-height:1.6;color:var(--m);text-transform:none;letter-spacing:.03em}
@@ -145,19 +146,18 @@ body.n-hud.n-timer #scrim,body.n-menu.notm #scrimT{display:none}
 <div class="grp"><span class="gt">Demo</span>
 <button id="demoBtn" class="wide">Load demo flight</button>
 <div class="st">da3.csv + da.obj · 52.99141, 62.99972</div></div>
-<div class="grp"><span class="gt">1 Flight CSV</span>
+<div class="grp"><span class="gt">Flight CSV</span>
 <div class="blk"><input type="file" id="fcsv" accept=".csv,.txt"><label class="btn" for="fcsv">Choose CSV</label></div>
 <div class="st" id="stF">No flight loaded</div></div>
-<div class="grp"><span class="gt">2 Rocket model OBJ</span>
+<div class="grp"><span class="gt">Rocket model OBJ</span>
 <div class="blk"><input type="file" id="fobj" accept=".obj,.mtl" multiple><label class="btn" for="fobj">Choose OBJ + MTL</label></div>
 <div class="st" id="stM">Default model</div></div>
-<div class="grp"><span class="gt">3 Map</span>
+<div class="grp"><span class="gt">Map</span>
 <button id="pick" class="wide">Pick launch site</button>
 <div class="st" id="stL">No launch site</div></div>
-<div class="grp"><span class="gt">4 Playback</span>
-<button id="exp" class="wide">Export video</button>
+<div class="grp"><span class="gt">Playback</span>
 <div class="row"><div><span class="lb">Speed</span><select id="spd"><option value="0.25">×0.25</option><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="4">×4</option><option value="10">×10</option><option value="20">×20</option></select></div>
-<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option><option value="ground">Ground (handheld)</option></select></div></div></div>
+<div><span class="lb">Camera</span><select id="cam"><option value="free">Free</option><option value="follow">Follow rocket</option><option value="ground">Ground (handheld)</option><option value="pad">Pad (GoPro, static)</option></select></div></div></div>
 </section>
 <details id="s-opt"><summary>Options</summary>
 <div class="sub">Flight</div>
@@ -175,6 +175,8 @@ body.n-hud.n-timer #scrim,body.n-menu.notm #scrimT{display:none}
 <span class="lb">Field of view</span><input id="cfov" type="range" min="30" max="120" value="75">
 <span class="lb">Tilt</span><input id="ctilt" type="range" min="-90" max="90" value="0">
 <span class="lb">Corner window size</span><input id="psz" type="range" min="20" max="60" value="34">
+<div class="sub">Handheld camera</div>
+<span class="lb">Max zoom</span><input id="gzoom" type="range" min="1" max="100" value="75">
 <div class="sub">Display</div>
 <div class="sub">Lines</div>
 <label class="ck"><input type="checkbox" id="lnPath" checked><span>Full flight path</span></label>
@@ -193,6 +195,8 @@ body.n-hud.n-timer #scrim,body.n-menu.notm #scrimT{display:none}
 <span class="lb">Volume</span><input id="vol" type="range" min="0" max="100" value="70">
 </details>
 <details id="s-exp" open><summary>Video export</summary>
+<div class="xrow"><button id="exp">Export video</button><button id="expP" title="Cinematic preset: pad cam slow-mo, handheld slow-mo, chase cam, then handheld to apogee and parachute" aria-label="Cinematic preset">★</button></div>
+<div class="st">★ preset: pad cam (slow-mo), handheld (slow-mo), chase cam, then handheld to apogee, stops after the parachute opens</div>
 <div class="row"><div><span class="lb">Render</span><select id="xmode"><option value="fast">Fast, offline</option><option value="live">Real time, with sound</option></select></div>
 <div><span class="lb">Width</span><select id="xres"><option value="win">Window (max 1920)</option><option value="1280">1280</option><option value="1920">1920</option><option value="2560">2560</option><option value="3840">3840</option></select></div></div>
 <div class="row"><div><span class="lb">FPS</span><select id="xfps"><option value="30">30</option><option value="60">60</option></select></div>
@@ -249,6 +253,7 @@ let evT=[],tel=null,rec=null,pipR=null,keepSc=false;let mlat=111132,mlon=111320,
 // more shared state
 let fitC=null,pipHidden=false,pipSlide=0,manualUntil=0,pts=[],ev={},T=0,tEnd=0,maxAlt=0,maxThr=0,ext=500,playing=false,objInfo=null,refDiam=null,modelLen=1.17,bodyR=.03,drop,smoke=[];
 
+let landDir=new THREE.Vector3(1,0,0),thNow=0,sSpd=0;
 // renderer
 const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
 renderer.setPixelRatio(devicePixelRatio);renderer.outputEncoding=THREE.sRGBEncoding;$('view').appendChild(renderer.domElement);
@@ -278,12 +283,31 @@ const flame=new THREE.Group();rocket.add(flame);
 const mkCone=(col,op)=>{const g=new THREE.ConeGeometry(1,1,16,1,true).rotateX(Math.PI).translate(0,-.5,0);
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));};
 const fOut=mkCone(0xff6a14,.8),fIn=mkCone(0xfff0b0,.95);flame.add(fOut,fIn);
-// parachute
-const chute=new THREE.Group();(()=>{const R=.55,H=1.3;
-  const cm=new THREE.Mesh(new THREE.SphereGeometry(R,24,10,0,2*Math.PI,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xff7a2f,side:THREE.DoubleSide}));cm.position.y=H;chute.add(cm);
-  const pos=[];for(let i=0;i<10;i++){const a=i/10*2*Math.PI;pos.push(R*Math.cos(a),H,R*Math.sin(a),0,0,0);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));chute.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xeeeeee})));})();
+// parachute: striped deformable canopy, shroud lines, inflation, swing and collapse
+const chute=new THREE.Group(),CH={R:.55,H:1.3,nr:9,ns:24,NL:12,PM:1.38};
+(()=>{const {nr,ns,NL}=CH,c=document.createElement('canvas');c.width=256;c.height=4;const x=c.getContext('2d');
+  for(let i=0;i<12;i++){x.fillStyle=i%2?'#f4f1ea':'#ff7a2f';x.fillRect(i*256/12,0,256/12+1,4);}
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=THREE.RepeatWrapping;tex.encoding=THREE.sRGBEncoding;
+  const g=new THREE.BufferGeometry(),uv=[],idx=[];
+  for(let i=0;i<=nr;i++)for(let j=0;j<=ns;j++)uv.push(j/ns,1-i/nr);
+  for(let i=0;i<nr;i++)for(let j=0;j<ns;j++){const a=i*(ns+1)+j,b=a+1,c2=a+ns+1,d=c2+1;idx.push(a,c2,b,b,c2,d);}
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((nr+1)*(ns+1)*3),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+  CH.g=g;CH.m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.85}));CH.m.frustumCulled=false;
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(NL*6),3));CH.lg=lg;
+  CH.l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xf2f2f2}));CH.l.frustumCulled=false;chute.add(CH.m,CH.l);})();
 chute.visible=false;scene.add(chute);
+// shape the canopy: tau = seconds since it was released, cl = collapse 0..1, axis = canopy direction from the rocket
+function chuteShape(tau,cl,axis){const {R,H,nr,ns,NL,PM}=CH,p=CH.g.attributes.position.array,t2=Math.max(0,tau-.3),ps=Math.min(1,t2),
+    open=Math.max(0,1-Math.exp(-3.4*t2)*Math.cos(8.5*t2)),
+    w=(.1+.9*open)*(1+.045*Math.sin(2.7*tau)*ps)*(1+.4*cl),h=(1.9-.9*open)*(1-.86*cl)*(1+.05*Math.sin(2.7*tau+1.3)*ps),fa=(.03+.22*cl)*(tau<.3?1.6:1),cm=Math.cos(PM);
+  for(let i=0;i<=nr;i++){const f=i/nr*PM,sf=Math.sin(f),cf=Math.cos(f);
+    for(let j=0;j<=ns;j++){const th=j/ns*2*Math.PI,bu=1+.05*Math.cos(12*th)*sf,fl=1+fa*sf*Math.sin(3*th+tau*5.2)+fa*.6*sf*sf*Math.sin(5*th-tau*7),
+      r=R*sf*w*bu*fl,y=R*(cf-cm)*h+fa*.25*R*sf*Math.sin(2*th+tau*3),k=(i*(ns+1)+j)*3;p[k]=r*Math.cos(th);p[k+1]=y;p[k+2]=r*Math.sin(th);}}
+  CH.g.attributes.position.needsUpdate=true;CH.g.computeVertexNormals();
+  const qc=new THREE.Quaternion().setFromUnitVectors(UP,axis).slerp(new THREE.Quaternion(),cl),Hn=H*(1-.45*cl),C=axis.clone().multiplyScalar(Hn),v=new THREE.Vector3(),lp=CH.lg.attributes.position.array;
+  CH.m.position.copy(C);CH.m.quaternion.copy(qc);
+  for(let k=0;k<NL;k++){const q=(nr*(ns+1)+k*ns/NL)*3;v.set(p[q],p[q+1],p[q+2]).applyQuaternion(qc).add(C);lp[k*6]=v.x;lp[k*6+1]=v.y;lp[k*6+2]=v.z;lp[k*6+3]=lp[k*6+4]=lp[k*6+5]=0;}
+  CH.lg.attributes.position.needsUpdate=true;}
 // smoke texture
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);
   g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
@@ -401,9 +425,11 @@ function setPoints(P,evIn){
   {const lim=60*Math.PI/180;let cur=P[0].d.clone();P.forEach((p,i)=>{if(i){const dt=Math.max(p.t-P[i-1].t,1e-4),q=new THREE.Quaternion().setFromUnitVectors(cur,p.d),ang=2*Math.acos(Math.min(1,Math.abs(q.w)));
     if(ang>lim*dt)q.copy(new THREE.Quaternion().slerp(q,lim*dt/ang));cur.applyQuaternion(q).normalize();}p.d=cur.clone();});}
 // totals and events
-  pts=P;T=P[0].t;tEnd=P[P.length-1].t;maxAlt=P.reduce((m,p)=>Math.max(m,p.h),-1e9);maxThr=P.reduce((m,p)=>Math.max(m,p.th),0);
+  pts=P;T=P[0].t;tEnd=P[P.length-1].t;const tLast=tEnd;maxAlt=P.reduce((m,p)=>Math.max(m,p.h),-1e9);maxThr=P.reduce((m,p)=>Math.max(m,p.th),0);
   ev=Object.assign({},evIn);const ap=P.find(p=>p.h===maxAlt);
-  if(ev.APOGEE===undefined)ev.APOGEE=ap.t;if(ev.GROUND_HIT===undefined)ev.GROUND_HIT=tEnd;
+  if(ev.APOGEE===undefined)ev.APOGEE=ap.t;if(ev.GROUND_HIT===undefined)ev.GROUND_HIT=tLast;
+  {const q=P.slice(-12),h=new THREE.Vector3();q.forEach(p=>h.add(new THREE.Vector3(p.vel.x,0,p.vel.z)));if(h.length()<.05)h.set(P[P.length-1].v.x-P[0].v.x,0,P[P.length-1].v.z-P[0].v.z);if(h.length()<.05)h.set(1,0,0);landDir=h.normalize();}
+  tEnd=tLast+5;
   if(ev.BURNOUT===undefined&&maxThr>1)ev.BURNOUT=P.filter(p=>p.th>1).pop().t;
   if(ev.RECOVERY_DEVICE_DEPLOYMENT===undefined&&ev.EJECTION_CHARGE!==undefined)ev.RECOVERY_DEVICE_DEPLOYMENT=ev.EJECTION_CHARGE;
 // fit camera to flight
@@ -420,6 +446,7 @@ function setPoints(P,evIn){
   P.forEach(p=>{if(p.th>1&&p.t-lt>=.05){lt=p.t;smoke.push({t:p.t,v:p.v.clone(),big:p.h<40?3:1});}});
   if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push({t:d.t,v:d.v.clone(),big:2.5});}
   if(smoke.length>500)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/500)===0);
+  {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push({t:ev.GROUND_HIT+i*.05,v:new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),big:2.2});}}
   smoke.forEach(s=>{s.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xe2e2e2,transparent:true,depthWrite:false,opacity:0}));s.sp.visible=false;world.add(s.sp);});
   camera.near=Math.max(.1,ext/5000);camera.updateProjectionMatrix();fitC=c.clone();controls.maxDistance=ext*4;controls.minDistance=Math.max(.3,ext*.001);resetView();
 // timeline event ticks
@@ -427,7 +454,7 @@ function setPoints(P,evIn){
   if(maxThr>1){let bq=0,bt;P.forEach(p=>{if(p.t<=ev.APOGEE&&p.t>T0+.5){const q=1.225*Math.exp(-p.h/8500)*p.sp*p.sp;if(q>bq){bq=q;bt=p.t;}}});if(bt!==undefined&&bt<(ev.BURNOUT??ev.APOGEE)+30)ev.MAXQ=bt;}
   [['LIFTOFF',T0],['MAX Q',ev.MAXQ],['MECO',ev.BURNOUT],['APOGEE',ev.APOGEE],['PARACHUTE',ev.RECOVERY_DEVICE_DEPLOYMENT],['LANDING',ev.GROUND_HIT]].filter(x=>x[1]!==undefined).sort((x,y)=>x[1]-y[1]).forEach(([n,t])=>{const d=document.createElement('button');d.className='tick';d.innerHTML='<i></i><span>'+n+'</span>';d.title=n+' T+'+(t-T0).toFixed(1)+' s';d.onclick=()=>{T=t;};evT.push([n,t,d,{vis:true,up:true}]);tk.appendChild(d);});tlReset();buildTel();
   setOrigin();let note='';if(csvLL&&!isFinite(parseFloat($('lat').value))&&Math.abs(csvLL[0]-28.61)<.01&&Math.abs(csvLL[1]+80.6)<.02)note=' CSV start is the default OpenRocket site (Cape Canaveral): enter your own coordinates and press Update map.';
-  msg(`${P.length} points, apogee ${maxAlt.toFixed(0)} m, ${(tEnd-P[0].t).toFixed(0)} s.${note}`);buildMap(note);}
+  msg(`${P.length} points, apogee ${maxAlt.toFixed(0)} m, ${(tLast-P[0].t).toFixed(0)} s.${note}`);buildMap(note);}
 
 // restore the default camera view
 function resetView(){if(!fitC)return;controls.target.copy(fitC);camera.position.set(fitC.x+ext*.9,fitC.y+ext*.5,fitC.z+ext*.9);}
@@ -558,10 +585,24 @@ trk.addEventListener('wheel',e=>{if(!pts.length)return;e.preventDefault();manual
 // flight phase name
 const phase=()=>{if(!playing&&T<=pts[0].t+.001)return 'STANDBY';const dep=ev.RECOVERY_DEVICE_DEPLOYMENT;if(T>=ev.GROUND_HIT-.01)return 'LANDING';if(dep!==undefined&&T>=dep)return 'PARACHUTE DESCENT';
   if(T>=ev.APOGEE)return 'DESCENT';if(ev.BURNOUT!==undefined&&T>=ev.BURNOUT)return 'COASTING';return maxThr>1?'ENGINE BURN':'ASCENT';};
+// descent pose: canopy axis and swing, rocket hanging under it, topple and canopy collapse after touchdown
+const cl01=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),nlerp=(d,t,f)=>{d.lerp(t,f);if(d.lengthSq()<1e-6)d.copy(t);return d.normalize();};
+function descent(pos,dir,vel,sc){const L=modelLen*sc,dep=ev.RECOVERY_DEVICE_DEPLOYMENT,ld=Math.max(0,T-ev.GROUND_HIT),tau=dep!==undefined?T-dep:-1,has=tau>=0,
+    r={P:pos.clone(),D:dir.clone(),chute:has,tau,cl:0,axis:UP.clone(),A:null},D=r.D,landAx=landDir.clone().multiplyScalar(.98).addScaledVector(UP,.12).normalize();
+  if(has){const sp=vel.length(),w=cl01(sp/30),ax=UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize(),
+      e1=new THREE.Vector3().crossVectors(ax,Math.abs(ax.y)>.9?new THREE.Vector3(1,0,0):UP).normalize(),e2=new THREE.Vector3().crossVectors(ax,e1),A0=.2*Math.exp(-tau/9)+.05;
+    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();
+    const cl=ld>0?ease(cl01((ld-.25)/3)):0;if(cl>0)nlerp(ax,landAx,cl);r.cl=cl;r.axis=ax;
+    const hb=ease(cl01((tau-.35)/1.6)),hang=ax.clone().addScaledVector(e1,.35*Math.sin(.9*tau)).normalize();nlerp(D,hang,hb);}
+  if(ld>0){const f=cl01(ld/1.1),g=f*f,fin=landDir.clone().multiplyScalar(.998).addScaledVector(UP,.05).normalize();nlerp(D,fin,g);
+    if(ld>1.1){const q=ld-1.1;D.y+=.11*Math.exp(-q*4.5)*Math.abs(Math.sin(q*8));D.normalize();}
+    r.P.y+=bodyR*sc*g;}
+  r.A=r.P.clone().addScaledVector(D,L);return r;}
 // update scene for current time
 function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const a=pts[i],b=pts[Math.min(i+1,pts.length-1)],k=b.t>a.t?Math.min(1,Math.max(0,(T-a.t)/(b.t-a.t))):0,sc=+$('sc').value||1;
-  const pos=a.v.clone().lerp(b.v,k),dir=a.d.clone().lerp(b.d,k).normalize(),roll=a.roll+(b.roll-a.roll)*k,th=a.th+(b.th-a.th)*k,dep=ev.RECOVERY_DEVICE_DEPLOYMENT;
+  const pos0=a.v.clone().lerp(b.v,k),dir0=a.d.clone().lerp(b.d,k).normalize(),vel0=a.vel.clone().lerp(b.vel,k),roll=a.roll+(b.roll-a.roll)*k,th=a.th+(b.th-a.th)*k,dep=ev.RECOVERY_DEVICE_DEPLOYMENT;thNow=th;
+  const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
   const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.3*fl*(.85+.3*Math.random());
@@ -569,7 +610,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
 // smoke sprites
   const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<14;s.sp.visible=vis;if(vis){s.sp.position.copy(s.v);const z=sm*s.big*(1+age*.7);s.sp.scale.set(z,z,1);s.sp.material.opacity=.5*(1-age/14)*(s.big===2.5?1.2:1);}});
 // parachute
-  chute.visible=dep!==undefined&&T>=dep;if(chute.visible){chute.position.copy(pos).addScaledVector(dir,modelLen*sc);chute.scale.setScalar(modelLen*sc*Math.min(1,.2+.8*(T-dep)/1.5));}
+  chute.visible=ds.chute;if(ds.chute){chute.position.copy(ds.A);chute.scale.setScalar(modelLen*sc);chuteShape(ds.tau,ds.cl,ds.axis);}
 // trail and ground line
   world.children[1].geometry.setDrawRange(0,i+2);
   {const r=rec&&rec.o,L=(i,k)=>r?r[k]:$(i).checked;world.children[0].visible=L('lnPath','path');world.children[1].visible=L('lnTrail','trail');drop.visible=L('lnDrop','drop');}
@@ -585,8 +626,8 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   camB.position.copy(at);camB.up.copy(up);camB.lookAt(at.clone().add(look));camB.rotateX((+$('ctilt').value||0)*Math.PI/180);
 // telemetry text
   const ph=phase(),idle=!playing&&T<=pts[0].t+.001;$('hP').textContent=!playing&&!idle&&T<tEnd?ph+' · PAUSED':ph;const s=Math.max(0,T-pts[0].t)|0,p2=n=>String(n).padStart(2,'0'),pr=(T-pts[0].t)/((tEnd-pts[0].t)||1),nf=x=>Math.round(x).toLocaleString('en-US');
-  const ts='T+ '+p2(s/3600|0)+':'+p2(s/60%60|0)+':'+p2(s%60);$('hT').textContent=idle?'Launch':ts;$('hT').classList.toggle('go',idle);const au=x=>x>=1e4?[(x/1e3).toFixed(1),'km']:[nf(x),'m'],A=au(pos.y),AM=au(maxAlt);$('hA').textContent=A[0];$('uA').textContent=A[1];evT.forEach(([n,t,d])=>d.classList.toggle('done',T>=t));$('hV').textContent=nf((a.sp+(b.sp-a.sp)*k)*3.6);$('hF').textContent=nf(th);$('hM').textContent=AM[0];$('uM').textContent=AM[1];
-  tlStep();const tt=updTel(a,b,k,pos,dir);tel={L:tt.L,R:tt.R,w0,w1,ph,T:ts,v:$('hV').textContent,a:A[0],au:A[1],f:$('hF').textContent,m:AM[0],mu:AM[1],tt:T,name:$('bn').textContent,pr,t0:pts[0].t,span:(tEnd-pts[0].t)||1}}
+  const ts='T+ '+p2(s/3600|0)+':'+p2(s/60%60|0)+':'+p2(s%60);$('hT').textContent=idle?'Launch':ts;$('hT').classList.toggle('go',idle);const au=x=>x>=1e4?[(x/1e3).toFixed(1),'km']:[nf(x),'m'],A=au(pos0.y),AM=au(maxAlt);$('hA').textContent=A[0];$('uA').textContent=A[1];evT.forEach(([n,t,d])=>d.classList.toggle('done',T>=t));$('hV').textContent=nf((a.sp+(b.sp-a.sp)*k)*3.6);$('hF').textContent=nf(th);$('hM').textContent=AM[0];$('uM').textContent=AM[1];
+  tlStep();const tt=updTel(a,b,k,pos0,dir0);tel={L:tt.L,R:tt.R,w0,w1,ph,T:ts,v:$('hV').textContent,a:A[0],au:A[1],f:$('hF').textContent,m:AM[0],mu:AM[1],tt:T,name:$('bn').textContent,pr,t0:pts[0].t,span:(tEnd-pts[0].t)||1}}
 // render main view and small window (onboard corner, or external when onboard is full screen)
 function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfov').value||75;cam.updateProjectionMatrix();
   renderer.setScissorTest(true);renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);sky.position.copy(cam.position);
@@ -594,7 +635,7 @@ function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfo
     renderer.render(scene,cam);rocket.visible=true;rocket.scale.setScalar(sc);chute.visible=chv;}
   else renderer.render(scene,cam);renderer.setScissorTest(false);}
 function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has&&!(rec&&rec.o&&!rec.o.pip),W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
-  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground';
+  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground'&&$('cam').value!=='pad';
   pipSlide+=((pipHidden?1:0)-pipSlide)*.2;if(Math.abs((pipHidden?1:0)-pipSlide)<.002)pipSlide=pipHidden?1:0;
   if(full)drawView(camB,0,0,W,H,true);else{camera.aspect=W/H;camera.updateProjectionMatrix();sky.position.copy(camera.position);renderer.render(scene,camera);}
   if(pip){const w=Math.min(W*(+$('psz').value||34)/100,900),h=w*9/16,x0=W-w-10,x=x0+pipSlide*(w+10),y=H-h-64,top=64;
@@ -610,8 +651,8 @@ let pipRect=null;
 // main loop
 let last=performance.now();
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(rec&&rec.off){requestAnimationFrame(frame);return;}
-  if(pts.length){if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
-  if(pts.length&&$('cam').value==='ground')groundCam(dt);else{groundOff();controls.update();}renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
+  if(pts.length){if(rec&&rec.plan){if(playing&&!planStep(dt)){playing=false;if(!rec.end)rec.end=now+500;}}else if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
+  camStep(dt);renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
 // resize
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
@@ -623,10 +664,10 @@ function groundSite(){const a=pts[0].v,top=pts.reduce((m,p)=>p.h>m.h?p:m,pts[0])
 const hz=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return (x-Math.floor(x))*2-1;};
 const nz=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hz(i+sd*57)*(1-u)+hz(i+1+sd*57)*u;};
 function groundCam(dt){const pos=rocket.position;
-  if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
-  if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
+  if(gs.pts!==pts||!gs.sp)gs.sp=groundSite();
+  if(gs.pts!==pts||!gs.on||gs.mode!=='g'){gs.pts=pts;gsEnter();gs.mode='g';gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
   const now=rec&&rec.off?rec.vt:performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
-  const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
+  const gk=.08+.0045*(+$('gzoom').value||75),want=Math.min(70,Math.max(.3,2*Math.atan(size/(gk*d))/k));
   if(now>=gs.zs){const q=Math.min(1,(now-gs.zs)/gs.zd),e=q*q*(3-2*q);gs.fov=Math.exp(Math.log(gs.zf)+(Math.log(gs.fovT)-Math.log(gs.zf))*e);if(q>=1)gs.zs=1e9;}
   else if(gs.zs>1e8&&(want<gs.fovT*.45||want>gs.fovT*1.7)){gs.zf=gs.fov;gs.fovT=want<gs.fovT?want*(.85+.25*Math.random()):want;gs.zs=now+.25+Math.random()*.4;gs.zd=.3+Math.random()*.3;gs.kick=1;}
   if(gs.kick&&now>=gs.zs){gs.kick=0;gs.off[0]+=(Math.random()-.5)*.14*gs.fov*k;gs.off[1]+=(Math.random()-.5)*.14*gs.fov*k;}
@@ -642,7 +683,24 @@ function groundCam(dt){const pos=rocket.position;
   camera.position.copy(gs.sp);camera.up.copy(Math.abs(gs.aim.y)>.99?new THREE.Vector3(0,0,-1):UP);
   camera.lookAt(camera.position.clone().add(gs.aim));camera.rotateY(yaw);camera.rotateX(pit);camera.rotateZ(rol);
   camera.fov=gs.fov;controls.target.copy(camera.position).add(gs.aim);}
-function groundOff(){if(!gs.on)return;gs.on=false;camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
+function gsEnter(){if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};}}
+function groundOff(){if(!gs.on)return;gs.on=false;gs.mode='';camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
+
+// static pad camera, GoPro style: wide lens at the foot of the rocket, shakes with the engine
+function padCam(dt){const a=pts[0].v,size=modelLen*(+$('sc').value||1);
+  if(gs.padPts!==pts||gs.mode!=='p'){gs.padPts=pts;gsEnter();gs.mode='p';
+    const h=groundSite().sub(a);h.y=0;if(h.length()<1e-3)h.set(1,0,0);h.normalize().applyAxisAngle(UP,.85);gs.padH=h;}
+  const D=Math.max(size*1.7,5),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
+  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+Math.min(size*.05,2);
+  camera.position.x+=nz(t*30,11)*sh;camera.position.y+=nz(t*34,12)*sh;camera.position.z+=nz(t*28,13)*sh;
+  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.85,a.z);camera.rotateZ(nz(t*25,14)*f*.01);camera.fov=88;controls.target.copy(a);}
+// camera per frame
+function camStep(dt){const c=$('cam').value;if(!pts.length)return;
+  if(c==='ground')groundCam(dt);else if(c==='pad')padCam(dt);else{groundOff();if(c==='follow'&&rec&&rec.plan)chaseOrbit(dt);controls.update();}}
+// chase camera for the preset: starts close to the rocket and slowly orbits it
+function chaseInit(){const P=rocket.position,size=modelLen*(+$('sc').value||1),D=Math.max(size*4.5,6);controls.target.copy(P);
+  camera.position.set(P.x+Math.cos(.9)*D,P.y+D*.22,P.z+Math.sin(.9)*D);camera.up.copy(UP);camera.fov=50;camera.updateProjectionMatrix();controls.update();}
+function chaseOrbit(dt){const size=modelLen*(+$('sc').value||1),o=camera.position.clone().sub(controls.target);o.applyAxisAngle(UP,dt*.4);if(o.length()<size*14)o.multiplyScalar(1+dt*.15);camera.position.copy(controls.target).add(o);}
 </script>
 <script>
 // draw frame with telemetry overlay
@@ -653,6 +711,7 @@ function compose(){const c=renderer.domElement,o=rec.o,ov=o.ov,w=rec.cv.width,h=
   const tx=(t,px,py,sz,wt,col,al,ls)=>{x.font=`${wt} ${sz*u}px Barlow,"DIN Alternate",Arial,sans-serif`;x.fillStyle=col;x.textAlign=al;if('letterSpacing' in x)x.letterSpacing=ls*u+'px';x.fillText(t,px,py);};
   if(pipR&&ov&&o.pip){x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.strokeRect(pipR.x*s,pipR.y*s,pipR.w*s,pipR.h*s);const cx=(pipR.x+pipR.w/2)*s,ty=pipR.y*s+19*u,lb=pipR.t.toUpperCase();
     tx(lb,cx,ty,11,600,W,'center',2.4);const hw=x.measureText(lb).width/2;x.fillStyle='#f33';x.beginPath();x.arc(cx-hw-12*u,ty-4*u,3.5*u,0,7);x.fill();}
+  if(ov&&rec.plan&&rec.lab)tx(rec.lab,w/2,40*u,12,500,M,'center',3);
   if(ov&&o.name)tx((tel.name||'Rocket Flight 3D').toUpperCase(),28*u,40*u,15,600,W,'left',5.5);
   if(ov&&o.hud){tx('SPEED',28*u,h-118*u,11,500,M,'left',2);tx(tel.v,28*u,h-70*u,46,600,W,'left',1);const vw=x.measureText(tel.v).width;tx('KM/H',28*u+vw+10*u,h-70*u,14,500,M,'left',2);tx('THRUST '+tel.f+' N',28*u,h-42*u,11,500,M,'left',2);
     tx('ALTITUDE',w-28*u,h-118*u,11,500,M,'right',2);tx(tel.au.toUpperCase(),w-28*u,h-70*u,14,500,M,'right',2);const uw=x.measureText(tel.au.toUpperCase()).width+10*u;tx(tel.a,w-28*u-uw,h-70*u,46,600,W,'right',1);tx('APOGEE '+tel.m+' '+tel.mu.toUpperCase(),w-28*u,h-42*u,11,500,M,'right',2);}
@@ -670,32 +729,45 @@ const expOpts=()=>{const g=i=>$(i).checked,o={tel:g('xTel'),hud:g('xHud'),timer:
 const xIds=['xName','xTel','xHud','xTimer','xTrack','xPip','xPath','xTrail','xDrop'],xSet=v=>{xIds.forEach(i=>{$(i).checked=v;$(i).dispatchEvent(new Event('change',{bubbles:true}));});};$('xAll').onclick=()=>xSet(true);$('xNone').onclick=()=>xSet(false);
 function setRes(w){renderer.setPixelRatio(w>0?w/innerWidth:devicePixelRatio);renderer.setSize(innerWidth,innerHeight);}
 function expSize(){const r=$('xres').value;if(r!=='win')setRes(+r);const c=renderer.domElement,cw=(r==='win'?Math.min(c.width,1920):c.width)&~1;return [cw,Math.round(cw*c.height/c.width)&~1];}
-function endRec(){rec=null;setRes(0);$('exp').textContent='Export video';}
+function endRec(){if(rec&&rec.plan&&rec.cs){groundOff();$('cam').value=rec.cs.c;camSync();camera.position.copy(rec.cs.p);controls.target.copy(rec.cs.t);camera.fov=50;camera.updateProjectionMatrix();}
+  sSpd=0;rec=null;setRes(0);$('exp').textContent='Export video';}
+// cinematic preset: pad cam slow motion, handheld slow motion, chase cam, then handheld to apogee and a little after the parachute opens
+function buildPlan(){const t0=pts[0].t,size=modelLen*(+$('sc').value||1),up=pts.find(p=>p.h>Math.max(30,size*6)),w=Math.min(4,Math.max(1.5,(up?up.t-t0:3)+.6)),
+    dep=ev.RECOVERY_DEVICE_DEPLOYMENT,end=Math.min(tEnd,(dep!==undefined?dep:ev.APOGEE)+4),t3=Math.min(end,t0+w+3.5),sp4=Math.max(1,(end-t3)/45);
+  return [{cam:'pad',t0,t1:t0+w,sp:.25},{cam:'ground',t0,t1:Math.min(end,t0+w+1.5),sp:.25},{cam:'follow',t0,t1:t3,sp:.5},{cam:'ground',t0:t3,t1:end,sp:sp4}].filter(s=>s.t1>s.t0+.05);}
+// frame by frame time table for the offline render
+function planTimes(plan,fps){const t=[],s=[],v=[];plan.forEach((g,i)=>{const n=Math.ceil((g.t1-g.t0)/g.sp*fps);for(let j=0;j<n;j++){t.push(Math.min(g.t1,g.t0+j*g.sp/fps));s.push(i);v.push(g.sp);}});
+  const L=plan.length-1,e=plan[L].t1;for(let j=0;j<Math.round(fps*.5);j++){t.push(e);s.push(L);v.push(plan[L].sp);}return {t,s,sp:v};}
+// switch to a plan segment
+function planEnter(i){const s=rec.plan[i];rec.si=i;T=s.t0;groundOff();$('cam').value=s.cam;camSync();sSpd=s.sp;sPrev=T-.001;sBurn=false;sIdx=0;
+  rec.lab=({pad:'PAD CAM · GOPRO',ground:'HANDHELD CAM',follow:'CHASE CAM'})[s.cam]+(s.sp<1?' · SLOW MOTION':'');gs.zs=1e9;gs.pp=null;update();if(s.cam==='follow')chaseInit();}
+// live mode: advance time inside the plan
+function planStep(dt){const p=rec.plan,s=p[rec.si];T+=dt*s.sp;if(T>=s.t1){T=s.t1;if(rec.si+1>=p.length)return false;planEnter(rec.si+1);}return true;}
 const saveBlob=(b,ext)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='rocket-flight.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);};
 // stop recording
 function stopRec(){if(!rec)return;if(rec.off)rec.stop=true;else if(rec.mr&&rec.mr.state!=='inactive')rec.mr.stop();}
 // real time recording with sound
-function startLive(o){const [cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+function startLive(o,plan){const [cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
   const wa=sndOn(),mt=(wa?['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
   if(!mt){setRes(0);return msg('Video recording is not supported in this browser: use Chrome or Edge');}
   const vs=cv.captureStream(+$('xfps').value||30),as=sndStream();if(as)as.getAudioTracks().forEach(a=>vs.addTrack(a));
   const parts=[],mr=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:(+$('xbr').value||12)*1e6});
   mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
   mr.onstop=()=>{saveBlob(new Blob(parts,{type:mt}),mt.includes('mp4')?'mp4':'webm');endRec();msg('Video saved to your downloads');};
-  rec={cv,cx:cv.getContext('2d'),mr,o};T=pts[0].t;playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
+  rec={cv,cx:cv.getContext('2d'),mr,o,plan};T=pts[0].t;if(plan){groundOff();rec.cs={c:$('cam').value,p:camera.position.clone(),t:controls.target.clone()};planEnter(0);}playing=true;mr.start(250);$('panel').classList.add('min');$('exp').textContent='Stop recording';msg('Recording in real time at the selected speed. It stops after landing.');}
 // fast offline render frame by frame, no sound
-async function startFast(o){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+async function startFast(o,plan){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
   const cfg={codec:'avc1.640033',width:cw,height:chh,bitrate:(+$('xbr').value||12)*1e6,framerate:fps};let ok=false;try{ok=(await VideoEncoder.isConfigSupported(cfg)).supported;}catch(e){}
-  if(!ok){setRes(0);msg('This browser cannot encode H.264 at this size, recording in real time instead');return startLive(o);}
+  if(!ok){setRes(0);msg('This browser cannot encode H.264 at this size, recording in real time instead');return startLive(o,plan);}
   let aud=null;if(sndOn()&&window.AudioEncoder&&window.OfflineAudioContext)for(const [c,m] of [['mp4a.40.2','aac'],['opus','opus']]){const a={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(a)).supported){aud={cfg:a,mc:m};break;}}catch(e){}}
   const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cw,height:chh},audio:aud?{codec:aud.mc,numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory'});
   let err=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e;}});enc.configure(cfg);
-  rec={off:true,cv,cx:cv.getContext('2d'),o,vt:0,stop:false};gs.zs=1e9;gs.pp=null;
-  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,n=Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');
-  let abuf=null;if(aud){msg('Rendering sound');try{abuf=await sndRender(fps,n,dtS,t0);}catch(e){abuf=null;}}
+  rec={off:true,cv,cx:cv.getContext('2d'),o,vt:0,stop:false,plan,si:-1};gs.zs=1e9;gs.pp=null;if(plan){groundOff();rec.cs={c:$('cam').value,p:camera.position.clone(),t:controls.target.clone()};}
+  const dtS=(+$('spd').value||1)/fps,t0=pts[0].t,tp=plan?planTimes(plan,fps):null,n=tp?tp.t.length:Math.ceil((tEnd-t0)/dtS)+Math.round(fps*1.5);$('panel').classList.add('min');
+  let abuf=null;if(aud){msg('Rendering sound');try{abuf=await sndRender(fps,n,dtS,t0,tp);}catch(e){abuf=null;}}
   playing=true;
-  for(let i=0;i<n&&!rec.stop&&!err;i++){T=Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;rec.fr=i+1;update();
-    if($('cam').value==='ground')groundCam(1/fps);else{groundOff();controls.update();}
+  for(let i=0;i<n&&!rec.stop&&!err;i++){T=tp?tp.t[i]:Math.min(tEnd,t0+i*dtS);rec.vt=i/fps;rec.fr=i+1;if(tp&&tp.s[i]!==rec.si){planEnter(tp.s[i]);T=tp.t[i];}update();
+    camStep(1/fps);
     renderAll();compose();
     const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
     while(enc.encodeQueueSize>8&&!err)await new Promise(r=>setTimeout(r,4));
@@ -710,12 +782,12 @@ async function startFast(o){const fps=+$('xfps').value||30,[cw,chh]=expSize(),cv
     muxer.finalize();if(!err)saveBlob(new Blob([muxer.target.buffer],{type:'video/mp4'}),'mp4');}catch(e){err=e;}
   gs.zs=1e9;gs.pp=null;endRec();msg(err?'Video encoding failed: '+(err.message||err):sndOn()&&!abuf?'Video saved without sound: this browser cannot encode audio':'Video saved to your downloads');}
 // start recording
-function startRec(){if(rec)return stopRec();if(!pts.length)return msg('Load a flight first');
-  const o=expOpts(),fast=$('xmode').value==='fast';
-  if(fast&&window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer)return startFast(o);
+function startRec(preset){if(rec)return stopRec();if(!pts.length)return msg('Load a flight first');
+  const o=expOpts(),fast=$('xmode').value==='fast',plan=preset===true?buildPlan():null;
+  if(fast&&window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer)return startFast(o,plan);
   if(fast)msg('Fast render needs a recent Chrome or Edge and an internet connection for the video library, recording in real time instead');
-  startLive(o);}
-$('exp').onclick=startRec;
+  startLive(o,plan);}
+$('exp').onclick=()=>startRec();$('expP').onclick=()=>startRec(true);
 </script>
 <script>
 // world map picker with leaflet
@@ -793,7 +865,7 @@ const SFX={
 const EVSFX=[['BURNOUT','burnout'],['APOGEE','apogee'],['RECOVERY_DEVICE_DEPLOYMENT','eject'],['GROUND_HIT','land']];
 // called every frame
 function sndTick(){if(!AC||!pts.length)return;
-  const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=+$('spd').value||1;
+  const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=sSpd||+$('spd').value||1;
   master.gain.setTargetAtTime(on?vol:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
   while(sIdx>0&&pts[sIdx].t>T)sIdx--;while(sIdx<pts.length-2&&pts[sIdx+1].t<=T)sIdx++;
   const a=pts[sIdx],b=pts[Math.min(sIdx+1,pts.length-1)],k=b.t>a.t?sClamp((T-a.t)/(b.t-a.t)):0,
@@ -816,11 +888,11 @@ $('sndBtn').onclick=sndToggle;$('snd').onchange=()=>{sndSync();sndInit();};
 ['pointerdown','keydown'].forEach(n=>addEventListener(n,sndInit,{passive:true}));
 addEventListener('keydown',e=>{if(e.code==='KeyS'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))sndToggle();});
 // offline render of the whole flight soundtrack, one control step per video frame
-async function sndRender(fps,n,dtS,t0){const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sr*n/fps),sr),sv={AC,master,SN,sdest,sPrev,sBurn,sIdx,T,playing};let buf=null;
+async function sndRender(fps,n,dtS,t0,tp){const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sr*n/fps),sr),sv={AC,master,SN,sdest,sPrev,sBurn,sIdx,T,playing};let buf=null;
   try{sOff={t:0};sPrev=t0-dtS;sBurn=false;sIdx=0;sndGraph(off,false);playing=true;
-    for(let i=0;i<n;i++){T=Math.min(tEnd,t0+i*dtS);sOff.t=i/fps;sndTick();}
+    for(let i=0;i<n;i++){if(tp){T=tp.t[i];sSpd=tp.sp[i];if(i&&tp.s[i]!==tp.s[i-1]){sBurn=false;sPrev=T-.001;}}else T=Math.min(tEnd,t0+i*dtS);sOff.t=i/fps;sndTick();}
     buf=await off.startRendering();}
-  finally{sOff=null;AC=sv.AC;master=sv.master;SN=sv.SN;sdest=sv.sdest;sPrev=sv.sPrev;sBurn=sv.sBurn;sIdx=sv.sIdx;T=sv.T;playing=sv.playing;}
+  finally{sOff=null;sSpd=0;AC=sv.AC;master=sv.master;SN=sv.SN;sdest=sv.sdest;sPrev=sv.sPrev;sBurn=sv.sBurn;sIdx=sv.sIdx;T=sv.T;playing=sv.playing;}
   return buf;}
 </script>
 <script>
@@ -865,7 +937,7 @@ function runDemo(){const P=[];let t=0,h=0,v=0,e=0,n=0,ap=false;csvLL=null;
 // coordinate input
 $('lat').onchange=$('lon').onchange=e=>{const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);if(m&&e.target.id==='lat'){$('lat').value=m[1];$('lon').value=m[2];}syncSel();};
 // camera toggle button
-const CAMS=['free','follow','ground'],CAML={free:'Free',follow:'Follow',ground:'Ground'};
+const CAMS=['free','follow','ground','pad'],CAML={free:'Free',follow:'Follow',ground:'Ground',pad:'Pad'};
 const camSync=()=>{$('camL').textContent=CAML[$('cam').value]||'Free';};
 function toggleCam(){$('cam').value=CAMS[(CAMS.indexOf($('cam').value)+1)%CAMS.length];camSync();}
 $('camBtn').onclick=toggleCam;$('cam').onchange=camSync;
@@ -896,7 +968,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyH'&&!/INPUT|SELECT|TEXTAREA/.test
 </script>
 <script>
 // saved setting ids
-const LSK='rf3d.v1',IDS=['axis','len','exact','inside','lat','lon','prov','key','km','sc','bmode','cview','stab','cfov','ctilt','psz','spd','cam','mname','autohide','tm','snd','vol','lnPath','lnTrail','lnDrop','uiMenu','uiBtns','uiHud','uiTimer','uiMsg','xmode','xres','xfps','xbr','xTel','xHud','xTimer','xTrack','xName','xPip','xPath','xTrail','xDrop'];
+const LSK='rf3d.v1',IDS=['axis','len','exact','inside','lat','lon','prov','key','km','sc','bmode','cview','stab','cfov','gzoom','ctilt','psz','spd','cam','mname','autohide','tm','snd','vol','lnPath','lnTrail','lnDrop','uiMenu','uiBtns','uiHud','uiTimer','uiMsg','xmode','xres','xfps','xbr','xTel','xHud','xTimer','xTrack','xName','xPip','xPath','xTrail','xDrop'];
 let ready=false;
 // indexeddb for big files
 const idb=new Promise(r=>{try{const q=indexedDB.open('rf3d',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});

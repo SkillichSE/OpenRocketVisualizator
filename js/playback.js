@@ -1,10 +1,24 @@
 // flight phase name
 const phase=()=>{if(!playing&&T<=pts[0].t+.001)return 'STANDBY';const dep=ev.RECOVERY_DEVICE_DEPLOYMENT;if(T>=ev.GROUND_HIT-.01)return 'LANDING';if(dep!==undefined&&T>=dep)return 'PARACHUTE DESCENT';
   if(T>=ev.APOGEE)return 'DESCENT';if(ev.BURNOUT!==undefined&&T>=ev.BURNOUT)return 'COASTING';return maxThr>1?'ENGINE BURN':'ASCENT';};
+// descent pose: canopy axis and swing, rocket hanging under it, topple and canopy collapse after touchdown
+const cl01=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),nlerp=(d,t,f)=>{d.lerp(t,f);if(d.lengthSq()<1e-6)d.copy(t);return d.normalize();};
+function descent(pos,dir,vel,sc){const L=modelLen*sc,dep=ev.RECOVERY_DEVICE_DEPLOYMENT,ld=Math.max(0,T-ev.GROUND_HIT),tau=dep!==undefined?T-dep:-1,has=tau>=0,
+    r={P:pos.clone(),D:dir.clone(),chute:has,tau,cl:0,axis:UP.clone(),A:null},D=r.D,landAx=landDir.clone().multiplyScalar(.98).addScaledVector(UP,.12).normalize();
+  if(has){const sp=vel.length(),w=cl01(sp/30),ax=UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize(),
+      e1=new THREE.Vector3().crossVectors(ax,Math.abs(ax.y)>.9?new THREE.Vector3(1,0,0):UP).normalize(),e2=new THREE.Vector3().crossVectors(ax,e1),A0=.2*Math.exp(-tau/9)+.05;
+    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();
+    const cl=ld>0?ease(cl01((ld-.25)/3)):0;if(cl>0)nlerp(ax,landAx,cl);r.cl=cl;r.axis=ax;
+    const hb=ease(cl01((tau-.35)/1.6)),hang=ax.clone().addScaledVector(e1,.35*Math.sin(.9*tau)).normalize();nlerp(D,hang,hb);}
+  if(ld>0){const f=cl01(ld/1.1),g=f*f,fin=landDir.clone().multiplyScalar(.998).addScaledVector(UP,.05).normalize();nlerp(D,fin,g);
+    if(ld>1.1){const q=ld-1.1;D.y+=.11*Math.exp(-q*4.5)*Math.abs(Math.sin(q*8));D.normalize();}
+    r.P.y+=bodyR*sc*g;}
+  r.A=r.P.clone().addScaledVector(D,L);return r;}
 // update scene for current time
 function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const a=pts[i],b=pts[Math.min(i+1,pts.length-1)],k=b.t>a.t?Math.min(1,Math.max(0,(T-a.t)/(b.t-a.t))):0,sc=+$('sc').value||1;
-  const pos=a.v.clone().lerp(b.v,k),dir=a.d.clone().lerp(b.d,k).normalize(),roll=a.roll+(b.roll-a.roll)*k,th=a.th+(b.th-a.th)*k,dep=ev.RECOVERY_DEVICE_DEPLOYMENT;
+  const pos0=a.v.clone().lerp(b.v,k),dir0=a.d.clone().lerp(b.d,k).normalize(),vel0=a.vel.clone().lerp(b.vel,k),roll=a.roll+(b.roll-a.roll)*k,th=a.th+(b.th-a.th)*k,dep=ev.RECOVERY_DEVICE_DEPLOYMENT;thNow=th;
+  const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
   const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.3*fl*(.85+.3*Math.random());
@@ -12,7 +26,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
 // smoke sprites
   const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<14;s.sp.visible=vis;if(vis){s.sp.position.copy(s.v);const z=sm*s.big*(1+age*.7);s.sp.scale.set(z,z,1);s.sp.material.opacity=.5*(1-age/14)*(s.big===2.5?1.2:1);}});
 // parachute
-  chute.visible=dep!==undefined&&T>=dep;if(chute.visible){chute.position.copy(pos).addScaledVector(dir,modelLen*sc);chute.scale.setScalar(modelLen*sc*Math.min(1,.2+.8*(T-dep)/1.5));}
+  chute.visible=ds.chute;if(ds.chute){chute.position.copy(ds.A);chute.scale.setScalar(modelLen*sc);chuteShape(ds.tau,ds.cl,ds.axis);}
 // trail and ground line
   world.children[1].geometry.setDrawRange(0,i+2);
   {const r=rec&&rec.o,L=(i,k)=>r?r[k]:$(i).checked;world.children[0].visible=L('lnPath','path');world.children[1].visible=L('lnTrail','trail');drop.visible=L('lnDrop','drop');}
@@ -28,8 +42,8 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   camB.position.copy(at);camB.up.copy(up);camB.lookAt(at.clone().add(look));camB.rotateX((+$('ctilt').value||0)*Math.PI/180);
 // telemetry text
   const ph=phase(),idle=!playing&&T<=pts[0].t+.001;$('hP').textContent=!playing&&!idle&&T<tEnd?ph+' · PAUSED':ph;const s=Math.max(0,T-pts[0].t)|0,p2=n=>String(n).padStart(2,'0'),pr=(T-pts[0].t)/((tEnd-pts[0].t)||1),nf=x=>Math.round(x).toLocaleString('en-US');
-  const ts='T+ '+p2(s/3600|0)+':'+p2(s/60%60|0)+':'+p2(s%60);$('hT').textContent=idle?'Launch':ts;$('hT').classList.toggle('go',idle);const au=x=>x>=1e4?[(x/1e3).toFixed(1),'km']:[nf(x),'m'],A=au(pos.y),AM=au(maxAlt);$('hA').textContent=A[0];$('uA').textContent=A[1];evT.forEach(([n,t,d])=>d.classList.toggle('done',T>=t));$('hV').textContent=nf((a.sp+(b.sp-a.sp)*k)*3.6);$('hF').textContent=nf(th);$('hM').textContent=AM[0];$('uM').textContent=AM[1];
-  tlStep();const tt=updTel(a,b,k,pos,dir);tel={L:tt.L,R:tt.R,w0,w1,ph,T:ts,v:$('hV').textContent,a:A[0],au:A[1],f:$('hF').textContent,m:AM[0],mu:AM[1],tt:T,name:$('bn').textContent,pr,t0:pts[0].t,span:(tEnd-pts[0].t)||1}}
+  const ts='T+ '+p2(s/3600|0)+':'+p2(s/60%60|0)+':'+p2(s%60);$('hT').textContent=idle?'Launch':ts;$('hT').classList.toggle('go',idle);const au=x=>x>=1e4?[(x/1e3).toFixed(1),'km']:[nf(x),'m'],A=au(pos0.y),AM=au(maxAlt);$('hA').textContent=A[0];$('uA').textContent=A[1];evT.forEach(([n,t,d])=>d.classList.toggle('done',T>=t));$('hV').textContent=nf((a.sp+(b.sp-a.sp)*k)*3.6);$('hF').textContent=nf(th);$('hM').textContent=AM[0];$('uM').textContent=AM[1];
+  tlStep();const tt=updTel(a,b,k,pos0,dir0);tel={L:tt.L,R:tt.R,w0,w1,ph,T:ts,v:$('hV').textContent,a:A[0],au:A[1],f:$('hF').textContent,m:AM[0],mu:AM[1],tt:T,name:$('bn').textContent,pr,t0:pts[0].t,span:(tEnd-pts[0].t)||1}}
 // render main view and small window (onboard corner, or external when onboard is full screen)
 function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfov').value||75;cam.updateProjectionMatrix();
   renderer.setScissorTest(true);renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);sky.position.copy(cam.position);
@@ -37,7 +51,7 @@ function drawView(cam,x,y,w,h,onboard){cam.aspect=w/h;if(onboard)cam.fov=+$('cfo
     renderer.render(scene,cam);rocket.visible=true;rocket.scale.setScalar(sc);chute.visible=chv;}
   else renderer.render(scene,cam);renderer.setScissorTest(false);}
 function renderAll(){const m=$('bmode').value,has=pts.length>0,full=m==='full'&&has,pip=(m==='pip'||full)&&has&&!(rec&&rec.o&&!rec.o.pip),W=innerWidth,H=innerHeight,pe=$('pip'),tab=$('pipTab');
-  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground';
+  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);controls.enabled=!full&&$('cam').value!=='ground'&&$('cam').value!=='pad';
   pipSlide+=((pipHidden?1:0)-pipSlide)*.2;if(Math.abs((pipHidden?1:0)-pipSlide)<.002)pipSlide=pipHidden?1:0;
   if(full)drawView(camB,0,0,W,H,true);else{camera.aspect=W/H;camera.updateProjectionMatrix();sky.position.copy(camera.position);renderer.render(scene,camera);}
   if(pip){const w=Math.min(W*(+$('psz').value||34)/100,900),h=w*9/16,x0=W-w-10,x=x0+pipSlide*(w+10),y=H-h-64,top=64;
@@ -53,8 +67,8 @@ let pipRect=null;
 // main loop
 let last=performance.now();
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(rec&&rec.off){requestAnimationFrame(frame);return;}
-  if(pts.length){if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
-  if(pts.length&&$('cam').value==='ground')groundCam(dt);else{groundOff();controls.update();}renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
+  if(pts.length){if(rec&&rec.plan){if(playing&&!planStep(dt)){playing=false;if(!rec.end)rec.end=now+500;}}else if(playing){T+=dt*(+$('spd').value);if(T>=tEnd){T=tEnd;playing=false;}}update();sndTick();}
+  camStep(dt);renderAll();if(rec&&tel)compose();if(rec&&T>=tEnd&&!rec.end)rec.end=now+1500;if(rec&&rec.end&&now>rec.end)stopRec();requestAnimationFrame(frame);}
 // resize
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
@@ -66,10 +80,10 @@ function groundSite(){const a=pts[0].v,top=pts.reduce((m,p)=>p.h>m.h?p:m,pts[0])
 const hz=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return (x-Math.floor(x))*2-1;};
 const nz=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hz(i+sd*57)*(1-u)+hz(i+1+sd*57)*u;};
 function groundCam(dt){const pos=rocket.position;
-  if(gs.pts!==pts||!gs.sp){gs.pts=pts;gs.sp=groundSite();gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
-  if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
+  if(gs.pts!==pts||!gs.sp)gs.sp=groundSite();
+  if(gs.pts!==pts||!gs.on||gs.mode!=='g'){gs.pts=pts;gsEnter();gs.mode='g';gs.aim.copy(pos).sub(gs.sp);gs.fov=gs.fovT=60;gs.pp=null;gs.zs=1e9;}
   const now=rec&&rec.off?rec.vt:performance.now()/1000,k=Math.PI/180,d=Math.max(5,gs.sp.distanceTo(pos)),size=modelLen*(+$('sc').value||1);
-  const want=Math.min(70,Math.max(1.5,2*Math.atan(size/(.22*d))/k));
+  const gk=.08+.0045*(+$('gzoom').value||75),want=Math.min(70,Math.max(.3,2*Math.atan(size/(gk*d))/k));
   if(now>=gs.zs){const q=Math.min(1,(now-gs.zs)/gs.zd),e=q*q*(3-2*q);gs.fov=Math.exp(Math.log(gs.zf)+(Math.log(gs.fovT)-Math.log(gs.zf))*e);if(q>=1)gs.zs=1e9;}
   else if(gs.zs>1e8&&(want<gs.fovT*.45||want>gs.fovT*1.7)){gs.zf=gs.fov;gs.fovT=want<gs.fovT?want*(.85+.25*Math.random()):want;gs.zs=now+.25+Math.random()*.4;gs.zd=.3+Math.random()*.3;gs.kick=1;}
   if(gs.kick&&now>=gs.zs){gs.kick=0;gs.off[0]+=(Math.random()-.5)*.14*gs.fov*k;gs.off[1]+=(Math.random()-.5)*.14*gs.fov*k;}
@@ -85,4 +99,21 @@ function groundCam(dt){const pos=rocket.position;
   camera.position.copy(gs.sp);camera.up.copy(Math.abs(gs.aim.y)>.99?new THREE.Vector3(0,0,-1):UP);
   camera.lookAt(camera.position.clone().add(gs.aim));camera.rotateY(yaw);camera.rotateX(pit);camera.rotateZ(rol);
   camera.fov=gs.fov;controls.target.copy(camera.position).add(gs.aim);}
-function groundOff(){if(!gs.on)return;gs.on=false;camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
+function gsEnter(){if(!gs.on){gs.on=true;gs.sv={p:camera.position.clone(),t:controls.target.clone()};}}
+function groundOff(){if(!gs.on)return;gs.on=false;gs.mode='';camera.up.copy(UP);camera.fov=50;camera.position.copy(gs.sv.p);controls.target.copy(gs.sv.t);camera.updateProjectionMatrix();}
+
+// static pad camera, GoPro style: wide lens at the foot of the rocket, shakes with the engine
+function padCam(dt){const a=pts[0].v,size=modelLen*(+$('sc').value||1);
+  if(gs.padPts!==pts||gs.mode!=='p'){gs.padPts=pts;gsEnter();gs.mode='p';
+    const h=groundSite().sub(a);h.y=0;if(h.length()<1e-3)h.set(1,0,0);h.normalize().applyAxisAngle(UP,.85);gs.padH=h;}
+  const D=Math.max(size*1.7,5),t=rec&&rec.off?rec.vt:performance.now()/1000,f=maxThr>0?Math.min(1,thNow/maxThr):0,sh=f*size*.004;
+  camera.position.copy(a).addScaledVector(gs.padH,D);camera.position.y=a.y+Math.min(size*.05,2);
+  camera.position.x+=nz(t*30,11)*sh;camera.position.y+=nz(t*34,12)*sh;camera.position.z+=nz(t*28,13)*sh;
+  camera.up.copy(UP);camera.lookAt(a.x,a.y+size*.85,a.z);camera.rotateZ(nz(t*25,14)*f*.01);camera.fov=88;controls.target.copy(a);}
+// camera per frame
+function camStep(dt){const c=$('cam').value;if(!pts.length)return;
+  if(c==='ground')groundCam(dt);else if(c==='pad')padCam(dt);else{groundOff();if(c==='follow'&&rec&&rec.plan)chaseOrbit(dt);controls.update();}}
+// chase camera for the preset: starts close to the rocket and slowly orbits it
+function chaseInit(){const P=rocket.position,size=modelLen*(+$('sc').value||1),D=Math.max(size*4.5,6);controls.target.copy(P);
+  camera.position.set(P.x+Math.cos(.9)*D,P.y+D*.22,P.z+Math.sin(.9)*D);camera.up.copy(UP);camera.fov=50;camera.updateProjectionMatrix();controls.update();}
+function chaseOrbit(dt){const size=modelLen*(+$('sc').value||1),o=camera.position.clone().sub(controls.target);o.applyAxisAngle(UP,dt*.4);if(o.length()<size*14)o.multiplyScalar(1+dt*.15);camera.position.copy(controls.target).add(o);}

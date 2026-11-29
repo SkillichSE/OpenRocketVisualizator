@@ -3,12 +3,31 @@ const flame=new THREE.Group();rocket.add(flame);
 const mkCone=(col,op)=>{const g=new THREE.ConeGeometry(1,1,16,1,true).rotateX(Math.PI).translate(0,-.5,0);
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));};
 const fOut=mkCone(0xff6a14,.8),fIn=mkCone(0xfff0b0,.95);flame.add(fOut,fIn);
-// parachute
-const chute=new THREE.Group();(()=>{const R=.55,H=1.3;
-  const cm=new THREE.Mesh(new THREE.SphereGeometry(R,24,10,0,2*Math.PI,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xff7a2f,side:THREE.DoubleSide}));cm.position.y=H;chute.add(cm);
-  const pos=[];for(let i=0;i<10;i++){const a=i/10*2*Math.PI;pos.push(R*Math.cos(a),H,R*Math.sin(a),0,0,0);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));chute.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xeeeeee})));})();
+// parachute: striped deformable canopy, shroud lines, inflation, swing and collapse
+const chute=new THREE.Group(),CH={R:.55,H:1.3,nr:9,ns:24,NL:12,PM:1.38};
+(()=>{const {nr,ns,NL}=CH,c=document.createElement('canvas');c.width=256;c.height=4;const x=c.getContext('2d');
+  for(let i=0;i<12;i++){x.fillStyle=i%2?'#f4f1ea':'#ff7a2f';x.fillRect(i*256/12,0,256/12+1,4);}
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=THREE.RepeatWrapping;tex.encoding=THREE.sRGBEncoding;
+  const g=new THREE.BufferGeometry(),uv=[],idx=[];
+  for(let i=0;i<=nr;i++)for(let j=0;j<=ns;j++)uv.push(j/ns,1-i/nr);
+  for(let i=0;i<nr;i++)for(let j=0;j<ns;j++){const a=i*(ns+1)+j,b=a+1,c2=a+ns+1,d=c2+1;idx.push(a,c2,b,b,c2,d);}
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((nr+1)*(ns+1)*3),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+  CH.g=g;CH.m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.85}));CH.m.frustumCulled=false;
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(NL*6),3));CH.lg=lg;
+  CH.l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xf2f2f2}));CH.l.frustumCulled=false;chute.add(CH.m,CH.l);})();
 chute.visible=false;scene.add(chute);
+// shape the canopy: tau = seconds since it was released, cl = collapse 0..1, axis = canopy direction from the rocket
+function chuteShape(tau,cl,axis){const {R,H,nr,ns,NL,PM}=CH,p=CH.g.attributes.position.array,t2=Math.max(0,tau-.3),ps=Math.min(1,t2),
+    open=Math.max(0,1-Math.exp(-3.4*t2)*Math.cos(8.5*t2)),
+    w=(.1+.9*open)*(1+.045*Math.sin(2.7*tau)*ps)*(1+.4*cl),h=(1.9-.9*open)*(1-.86*cl)*(1+.05*Math.sin(2.7*tau+1.3)*ps),fa=(.03+.22*cl)*(tau<.3?1.6:1),cm=Math.cos(PM);
+  for(let i=0;i<=nr;i++){const f=i/nr*PM,sf=Math.sin(f),cf=Math.cos(f);
+    for(let j=0;j<=ns;j++){const th=j/ns*2*Math.PI,bu=1+.05*Math.cos(12*th)*sf,fl=1+fa*sf*Math.sin(3*th+tau*5.2)+fa*.6*sf*sf*Math.sin(5*th-tau*7),
+      r=R*sf*w*bu*fl,y=R*(cf-cm)*h+fa*.25*R*sf*Math.sin(2*th+tau*3),k=(i*(ns+1)+j)*3;p[k]=r*Math.cos(th);p[k+1]=y;p[k+2]=r*Math.sin(th);}}
+  CH.g.attributes.position.needsUpdate=true;CH.g.computeVertexNormals();
+  const qc=new THREE.Quaternion().setFromUnitVectors(UP,axis).slerp(new THREE.Quaternion(),cl),Hn=H*(1-.45*cl),C=axis.clone().multiplyScalar(Hn),v=new THREE.Vector3(),lp=CH.lg.attributes.position.array;
+  CH.m.position.copy(C);CH.m.quaternion.copy(qc);
+  for(let k=0;k<NL;k++){const q=(nr*(ns+1)+k*ns/NL)*3;v.set(p[q],p[q+1],p[q+2]).applyQuaternion(qc).add(C);lp[k*6]=v.x;lp[k*6+1]=v.y;lp[k*6+2]=v.z;lp[k*6+3]=lp[k*6+4]=lp[k*6+5]=0;}
+  CH.lg.attributes.position.needsUpdate=true;}
 // smoke texture
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);
   g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();

@@ -43,7 +43,7 @@ const SFX={
 const EVSFX=[['BURNOUT','burnout'],['APOGEE','apogee'],['RECOVERY_DEVICE_DEPLOYMENT','eject'],['GROUND_HIT','land']];
 // called every frame
 function sndTick(){if(!AC||!pts.length)return;
-  const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=+$('spd').value||1;
+  const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=sSpd||+$('spd').value||1;
   master.gain.setTargetAtTime(on?vol:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
   while(sIdx>0&&pts[sIdx].t>T)sIdx--;while(sIdx<pts.length-2&&pts[sIdx+1].t<=T)sIdx++;
   const a=pts[sIdx],b=pts[Math.min(sIdx+1,pts.length-1)],k=b.t>a.t?sClamp((T-a.t)/(b.t-a.t)):0,
@@ -66,9 +66,9 @@ $('sndBtn').onclick=sndToggle;$('snd').onchange=()=>{sndSync();sndInit();};
 ['pointerdown','keydown'].forEach(n=>addEventListener(n,sndInit,{passive:true}));
 addEventListener('keydown',e=>{if(e.code==='KeyS'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))sndToggle();});
 // offline render of the whole flight soundtrack, one control step per video frame
-async function sndRender(fps,n,dtS,t0){const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sr*n/fps),sr),sv={AC,master,SN,sdest,sPrev,sBurn,sIdx,T,playing};let buf=null;
+async function sndRender(fps,n,dtS,t0,tp){const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sr*n/fps),sr),sv={AC,master,SN,sdest,sPrev,sBurn,sIdx,T,playing};let buf=null;
   try{sOff={t:0};sPrev=t0-dtS;sBurn=false;sIdx=0;sndGraph(off,false);playing=true;
-    for(let i=0;i<n;i++){T=Math.min(tEnd,t0+i*dtS);sOff.t=i/fps;sndTick();}
+    for(let i=0;i<n;i++){if(tp){T=tp.t[i];sSpd=tp.sp[i];if(i&&tp.s[i]!==tp.s[i-1]){sBurn=false;sPrev=T-.001;}}else T=Math.min(tEnd,t0+i*dtS);sOff.t=i/fps;sndTick();}
     buf=await off.startRendering();}
-  finally{sOff=null;AC=sv.AC;master=sv.master;SN=sv.SN;sdest=sv.sdest;sPrev=sv.sPrev;sBurn=sv.sBurn;sIdx=sv.sIdx;T=sv.T;playing=sv.playing;}
+  finally{sOff=null;sSpd=0;AC=sv.AC;master=sv.master;SN=sv.SN;sdest=sv.sdest;sPrev=sv.sPrev;sBurn=sv.sBurn;sIdx=sv.sIdx;T=sv.T;playing=sv.playing;}
   return buf;}
