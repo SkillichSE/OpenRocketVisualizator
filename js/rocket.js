@@ -39,6 +39,7 @@ const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=12
 // flame extras: shock diamonds and a hot glow at the nozzle
 const diam=[0,1,2,3].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flame.add(m);return m;});
 const flameGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xff9040,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6,fog:false}));flame.add(flameGlow);
+const flameLight=new THREE.PointLight(0xff8a3a,0,10,2);flame.add(flameLight);let flOn=-9,flWas=false;
 // model helpers
 function clearHolder(){while(holder.children.length)holder.remove(holder.children[0]);}
 function setFlame(){holder.position.y=modelLen/2;flame.position.y=0;}

@@ -319,6 +319,7 @@ const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=12
 // flame extras: shock diamonds and a hot glow at the nozzle
 const diam=[0,1,2,3].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flame.add(m);return m;});
 const flameGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xff9040,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6,fog:false}));flame.add(flameGlow);
+const flameLight=new THREE.PointLight(0xff8a3a,0,10,2);flame.add(flameLight);let flOn=-9,flWas=false;
 // model helpers
 function clearHolder(){while(holder.children.length)holder.remove(holder.children[0]);}
 function setFlame(){holder.position.y=modelLen/2;flame.position.y=0;}
@@ -451,10 +452,10 @@ function setPoints(P,evIn){
 // exhaust smoke and ejection puff
   smoke=[];sparks=[];let lt=-9;const rn=()=>Math.random(),sk=(t,v,big,k)=>{const a=rn()*6.283;return {t,v,big,k,L:k===0?26:32,dx:Math.cos(a),dy:(rn()-.5)*.6,dz:Math.sin(a),r:rn()*6.283,rs:rn()-.5};};
   P.forEach(p=>{if(p.th>1&&p.t-lt>=.03){lt=p.t;smoke.push(sk(p.t,p.v.clone(),p.h<40?2:1,0));
-    for(let i=0;i<3;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.9)).normalize().multiplyScalar(1+rn()*2.2);sparks.push({t:p.t,v:p.v.clone(),d,life:.4+rn()});}}});
+    for(let i=0;i<5;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.7+rn()*.8)).normalize().multiplyScalar(.8+rn()*rn()*4);sparks.push({t:p.t,v:p.v.clone(),d,life:.3+rn()*1.1});}}});
   if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push(sk(d.t,d.v.clone(),2.5,2));}
   if(smoke.length>700)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/700)===0);
-  if(sparks.length>2000)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/2000)===0);
+  if(sparks.length>3500)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/3500)===0);
 // launch cloud on the pad and dust at touchdown
   for(let i=0;i<14;i++){const r=i*2.399,q=sk(P[0].t+.05+i*.1,new THREE.Vector3(P[0].v.x+Math.cos(r)*3,.4,P[0].v.z+Math.sin(r)*3),2.2,3);q.dy=.05;smoke.push(q);}
   {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push(sk(ev.GROUND_HIT+i*.05,new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),2.2,3));}}
@@ -600,11 +601,12 @@ const phase=()=>{if(!playing&&T<=pts[0].t+.001)return 'STANDBY';const dep=ev.REC
   if(T>=ev.APOGEE)return 'DESCENT';if(ev.BURNOUT!==undefined&&T>=ev.BURNOUT)return 'COASTING';return maxThr>1?'ENGINE BURN':'ASCENT';};
 // descent pose: canopy axis and swing, rocket hanging under it, topple and canopy collapse after touchdown
 const cl01=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),nlerp=(d,t,f)=>{d.lerp(t,f);if(d.lengthSq()<1e-6)d.copy(t);return d.normalize();};
+const upClamp=v=>{if(v.y<.35){v.y=.35;v.normalize();}return v;};
 function descent(pos,dir,vel,sc){const L=modelLen*sc,dep=ev.RECOVERY_DEVICE_DEPLOYMENT,ld=Math.max(0,T-ev.GROUND_HIT),tau=dep!==undefined?T-dep:-1,has=tau>=0,
     r={P:pos.clone(),D:dir.clone(),chute:has,tau,cl:0,axis:UP.clone(),A:null},D=r.D,landAx=landDir.clone().multiplyScalar(.98).addScaledVector(UP,.12).normalize();
-  if(has){const sp=vel.length(),w=cl01(sp/30),ax=UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize(),
+  if(has){const sp=vel.length(),w=cl01(sp/30)*ease(cl01(tau/.8)),ax=upClamp(UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize()),
       e1=new THREE.Vector3().crossVectors(ax,Math.abs(ax.y)>.9?new THREE.Vector3(1,0,0):UP).normalize(),e2=new THREE.Vector3().crossVectors(ax,e1),A0=.2*Math.exp(-tau/9)+.05;
-    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();
+    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();upClamp(ax);
     const cl=ld>0?ease(cl01((ld-.25)/3)):0;if(cl>0)nlerp(ax,landAx,cl);r.cl=cl;r.axis=ax;
     const hb=ease(cl01((tau-.35)/1.6)),hang=ax.clone().addScaledVector(e1,.35*Math.sin(.9*tau)).normalize();nlerp(D,hang,hb);}
   if(ld>0){const f=cl01(ld/1.1),g=f*f,fin=landDir.clone().multiplyScalar(.998).addScaledVector(UP,.05).normalize();nlerp(D,fin,g);
@@ -618,10 +620,16 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
-  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.5*fl*(.7+.6*Math.random()),w=bodyR*(1+.12*Math.random());
-    fOut.scale.set(w*1.25,h,w*1.25);fMid.scale.set(w*.85,h*.78,w*.85);fIn.scale.set(w*.45,h*.5,w*.45);flame.rotation.set((Math.random()-.5)*.08,0,(Math.random()-.5)*.08);
-    diam.forEach((m,i)=>{m.position.y=-h*(.2+i*.19);const q=w*(.55-.1*i)*(.7+.5*Math.random());m.scale.set(q,q*1.7,q);m.visible=fl>.25;m.material.opacity=.5+.5*Math.random();});
-    const gs2=bodyR*16*fl+bodyR*4;flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.15;flameGlow.material.opacity=.35+.3*Math.random();}
+  const fl=maxThr>0?th/maxThr:0,on=th>1;if(on&&!flWas)flOn=T;flWas=on;flame.visible=on;
+  if(on){const ign=T<flOn?1:Math.min(1,(T-flOn)/.3),fz=(.82+.12*Math.sin(T*53)*Math.sin(T*17)+.2*Math.random())*(.35+.65*ign),
+      h=modelLen*1.25*(.35+.65*fl)*fz*(1+.5*(1-ign)*0),w=bodyR*(1+.15*Math.random())*(1+.6*(1-ign)*(1-ign));
+    fOut.scale.set(w*1.3,h*1.1,w*1.3);fMid.scale.set(w*.9,h*.8,w*.9);fIn.scale.set(w*.5,h*.45,w*.5);
+    fOut.material.opacity=.35+.2*Math.random();fMid.material.opacity=.6+.25*Math.random();fIn.material.color.setRGB(1,.9+.1*Math.random(),.6+.25*ign);
+    flame.rotation.set((Math.random()-.5)*.1,0,(Math.random()-.5)*.1);
+    diam.forEach((m,i)=>{m.position.y=-h*(.18+i*.17);const q=w*(.5-.09*i)*(.7+.5*Math.random());m.scale.set(q,q*1.8,q);m.visible=fl>.3&&ign>.6;m.material.opacity=.4+.5*Math.random();});
+    const gs2=bodyR*(16*fl+4)*(1+1.2*(1-ign));flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.12;flameGlow.material.opacity=Math.min(1,.4+.3*Math.random()+.5*(1-ign));
+    flameLight.position.y=-h*.25;flameLight.distance=modelLen*sc*9;flameLight.intensity=(.9+.5*Math.random())*(.4+.6*fl)*(1+1.5*(1-ign));}
+  else flameLight.intensity=0;
 // smoke: dense, billowing, lingering; hot near the nozzle
   const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<s.L;s.sp.visible=vis;if(vis){const q=Math.sqrt(age),sp=s.k===3?1.5:.55;
     s.sp.position.set(s.v.x+s.dx*sm*q*sp*.5,s.v.y+s.dy*sm*q*.3+sm*age*(s.k===3?.01:.05),s.v.z+s.dz*sm*q*sp*.5);
@@ -640,7 +648,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
 // follow camera
   if($('cam').value==='follow'){const dl=pos.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);}
 // onboard camera pose
-  const mode=$('cview').value,L=modelLen,ref=Math.abs(dir.y)>.99?new THREE.Vector3(0,0,1):UP.clone(),r0=new THREE.Vector3().crossVectors(dir,ref).normalize(),u0=new THREE.Vector3().crossVectors(r0,dir).normalize(),rr=$('stab').checked?0:roll,right=r0.clone().applyAxisAngle(dir,rr),upv=u0.clone().applyAxisAngle(dir,rr);
+  const mode=$('cview').value,L=modelLen,qb=$('stab').checked?new THREE.Quaternion().setFromUnitVectors(UP,dir):rocket.quaternion,right=new THREE.Vector3(1,0,0).applyQuaternion(qb),upv=new THREE.Vector3(0,0,1).applyQuaternion(qb);
   let at,look,up;if(mode==='fwd'||mode==='back'){at=pos.clone().addScaledVector(right,bodyR*1.7).addScaledVector(dir,L*.8);look=mode==='fwd'?dir.clone():dir.clone().negate();up=upv;}
   else if(mode==='side'){at=pos.clone().addScaledVector(right,bodyR+.01).addScaledVector(dir,L*.7);look=right.clone();up=dir.clone();}
   else{const sg=mode==='up'?1:-1;at=pos.clone().addScaledVector(dir,L*.28).addScaledVector(right,bodyR*1.6);
@@ -875,20 +883,22 @@ function tone(f0,f1,dur,vol,delay=0,type='sine'){if(!AC)return;const t=snT()+del
   o.connect(g).connect(master);o.start(t);o.stop(t+dur+.05);}
 // flight events
 const SFX={
-  ignite(){burst(.8,'bandpass',500,2600,.55);tone(45,95,.6,.4);},
-  burnout(){burst(.35,'lowpass',1600,180,.4);tone(900,300,.06,.12,0,'square');},
-  apogee(){tone(1100,1100,.13,.22);tone(1100,1100,.13,.22,.22);},
-  eject(){burst(.14,'highpass',900,900,.9);tone(170,45,.3,.7);burst(.5,'lowpass',900,250,.5,.25);
-    const t=snT()+.3,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
-    s.buffer=SN.WH;s.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=1;l.frequency.value=11;lg.gain.value=.25;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.25);g.gain.linearRampToValueAtTime(0,t+1.8);
-    l.connect(lg).connect(g.gain);s.connect(f).connect(g).connect(master);s.start(t);l.start(t);s.stop(t+1.9);l.stop(t+1.9);},
-  land(){tone(110,30,.45,.95);burst(.4,'lowpass',800,140,.85);tone(80,30,.3,.35,.38);burst(.25,'lowpass',500,120,.3,.38);}};
+  ignite(){burst(.9,'bandpass',400,1800,.22);tone(45,90,.6,.16);},
+  burnout(){burst(.35,'lowpass',1600,180,.18);tone(900,300,.06,.04,0,'square');},
+  apogee(){tone(1100,1100,.13,.1);tone(1100,1100,.13,.1,.22);},
+  eject(){burst(.05,'bandpass',2200,1200,.28);tone(260,90,.1,.2);
+    burst(.04,'highpass',1500,1500,.2,.74);burst(.9,'bandpass',500,900,.14,.12,.9);
+    tone(75,38,.4,.3,.76);burst(.25,'lowpass',700,140,.28,.76);
+    const t=snT()+.8,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+    s.buffer=SN.WH;s.loop=true;f.type='bandpass';f.frequency.value=380;f.Q.value=1;l.frequency.value=13;lg.gain.value=.05;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+2.4);
+    l.connect(lg).connect(g.gain);s.connect(f).connect(g).connect(master);s.start(t);l.start(t);s.stop(t+2.5);l.stop(t+2.5);},
+  land(){tone(110,30,.45,.4);burst(.4,'lowpass',800,140,.35);tone(80,30,.3,.15,.38);burst(.25,'lowpass',500,120,.12,.38);}};
 const EVSFX=[['BURNOUT','burnout'],['APOGEE','apogee'],['RECOVERY_DEVICE_DEPLOYMENT','eject'],['GROUND_HIT','land']];
 // called every frame
 function sndTick(){if(!AC||!pts.length)return;
   const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=sSpd||+$('spd').value||1;
-  master.gain.setTargetAtTime(on?vol:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
+  master.gain.setTargetAtTime(on?vol*.5:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
   while(sIdx>0&&pts[sIdx].t>T)sIdx--;while(sIdx<pts.length-2&&pts[sIdx+1].t<=T)sIdx++;
   const a=pts[sIdx],b=pts[Math.min(sIdx+1,pts.length-1)],k=b.t>a.t?sClamp((T-a.t)/(b.t-a.t)):0,
     th=a.th+(b.th-a.th)*k,sp=a.sp+(b.sp-a.sp)*k,h=a.h+(b.h-a.h)*k,adv=T-sPrev,normal=adv>0&&adv<=.12*spd+.05&&(playing||T>=tEnd),burn=th>1;
@@ -896,9 +906,9 @@ function sndTick(){if(!AC||!pts.length)return;
   sBurn=burn&&(normal||playing||T>pts[0].t+.05);sPrev=T;
 // continuous levels
   const eng=playing&&burn?Math.pow(sClamp(th/(maxThr||1)),.7):0,dens=Math.exp(-Math.max(0,h)/7000),
-    wnd=playing?Math.pow(sClamp(sp/120),1.6)*dens*.55:0,rate=Math.min(1.6,Math.max(.6,Math.pow(spd,.35))),tc=.07;
-  SN.gRum.gain.setTargetAtTime(.9*eng,t,tc);SN.lp.frequency.setTargetAtTime(90+eng*280,t,tc);
-  SN.gRoar.gain.setTargetAtTime(.5*eng,t,tc);SN.bp.frequency.setTargetAtTime(500+eng*1600,t,tc);SN.lfoG.gain.setTargetAtTime(.14*eng,t,tc);
+    wnd=playing?Math.pow(sClamp(sp/120),1.6)*dens*.3:0,rate=Math.min(1.6,Math.max(.6,Math.pow(spd,.35))),tc=.07;
+  SN.gRum.gain.setTargetAtTime(.45*eng,t,tc);SN.lp.frequency.setTargetAtTime(90+eng*280,t,tc);
+  SN.gRoar.gain.setTargetAtTime(.25*eng,t,tc);SN.bp.frequency.setTargetAtTime(500+eng*1600,t,tc);SN.lfoG.gain.setTargetAtTime(.07*eng,t,tc);
   SN.gWind.gain.setTargetAtTime(wnd,t,.15);SN.wbp.frequency.setTargetAtTime(250+Math.min(sp,300)*7,t,.15);
   SN.rum.playbackRate.setTargetAtTime(rate,t,.1);SN.roar.playbackRate.setTargetAtTime(rate,t,.1);SN.wind.playbackRate.setTargetAtTime(rate,t,.1);}
 // audio track for video export

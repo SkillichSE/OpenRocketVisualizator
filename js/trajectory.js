@@ -70,10 +70,10 @@ function setPoints(P,evIn){
 // exhaust smoke and ejection puff
   smoke=[];sparks=[];let lt=-9;const rn=()=>Math.random(),sk=(t,v,big,k)=>{const a=rn()*6.283;return {t,v,big,k,L:k===0?26:32,dx:Math.cos(a),dy:(rn()-.5)*.6,dz:Math.sin(a),r:rn()*6.283,rs:rn()-.5};};
   P.forEach(p=>{if(p.th>1&&p.t-lt>=.03){lt=p.t;smoke.push(sk(p.t,p.v.clone(),p.h<40?2:1,0));
-    for(let i=0;i<3;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.9)).normalize().multiplyScalar(1+rn()*2.2);sparks.push({t:p.t,v:p.v.clone(),d,life:.4+rn()});}}});
+    for(let i=0;i<5;i++){const d=p.d.clone().multiplyScalar(-1).add(new THREE.Vector3(rn()-.5,rn()-.5,rn()-.5).multiplyScalar(.7+rn()*.8)).normalize().multiplyScalar(.8+rn()*rn()*4);sparks.push({t:p.t,v:p.v.clone(),d,life:.3+rn()*1.1});}}});
   if(ev.RECOVERY_DEVICE_DEPLOYMENT!==undefined){const d=P.reduce((m,p)=>Math.abs(p.t-ev.RECOVERY_DEVICE_DEPLOYMENT)<Math.abs(m.t-ev.RECOVERY_DEVICE_DEPLOYMENT)?p:m);smoke.push(sk(d.t,d.v.clone(),2.5,2));}
   if(smoke.length>700)smoke=smoke.filter((_,i)=>i%Math.ceil(smoke.length/700)===0);
-  if(sparks.length>2000)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/2000)===0);
+  if(sparks.length>3500)sparks=sparks.filter((_,i)=>i%Math.ceil(sparks.length/3500)===0);
 // launch cloud on the pad and dust at touchdown
   for(let i=0;i<14;i++){const r=i*2.399,q=sk(P[0].t+.05+i*.1,new THREE.Vector3(P[0].v.x+Math.cos(r)*3,.4,P[0].v.z+Math.sin(r)*3),2.2,3);q.dy=.05;smoke.push(q);}
   {const e=P[P.length-1].v;for(let i=0;i<8;i++){const r=i*2.399;smoke.push(sk(ev.GROUND_HIT+i*.05,new THREE.Vector3(e.x+Math.cos(r)*(1+i*.4),Math.max(0,e.y)+.3,e.z+Math.sin(r)*(1+i*.4)),2.2,3));}}

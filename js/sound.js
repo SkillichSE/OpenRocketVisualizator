@@ -31,20 +31,22 @@ function tone(f0,f1,dur,vol,delay=0,type='sine'){if(!AC)return;const t=snT()+del
   o.connect(g).connect(master);o.start(t);o.stop(t+dur+.05);}
 // flight events
 const SFX={
-  ignite(){burst(.8,'bandpass',500,2600,.55);tone(45,95,.6,.4);},
-  burnout(){burst(.35,'lowpass',1600,180,.4);tone(900,300,.06,.12,0,'square');},
-  apogee(){tone(1100,1100,.13,.22);tone(1100,1100,.13,.22,.22);},
-  eject(){burst(.14,'highpass',900,900,.9);tone(170,45,.3,.7);burst(.5,'lowpass',900,250,.5,.25);
-    const t=snT()+.3,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
-    s.buffer=SN.WH;s.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=1;l.frequency.value=11;lg.gain.value=.25;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.25);g.gain.linearRampToValueAtTime(0,t+1.8);
-    l.connect(lg).connect(g.gain);s.connect(f).connect(g).connect(master);s.start(t);l.start(t);s.stop(t+1.9);l.stop(t+1.9);},
-  land(){tone(110,30,.45,.95);burst(.4,'lowpass',800,140,.85);tone(80,30,.3,.35,.38);burst(.25,'lowpass',500,120,.3,.38);}};
+  ignite(){burst(.9,'bandpass',400,1800,.22);tone(45,90,.6,.16);},
+  burnout(){burst(.35,'lowpass',1600,180,.18);tone(900,300,.06,.04,0,'square');},
+  apogee(){tone(1100,1100,.13,.1);tone(1100,1100,.13,.1,.22);},
+  eject(){burst(.05,'bandpass',2200,1200,.28);tone(260,90,.1,.2);
+    burst(.04,'highpass',1500,1500,.2,.74);burst(.9,'bandpass',500,900,.14,.12,.9);
+    tone(75,38,.4,.3,.76);burst(.25,'lowpass',700,140,.28,.76);
+    const t=snT()+.8,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+    s.buffer=SN.WH;s.loop=true;f.type='bandpass';f.frequency.value=380;f.Q.value=1;l.frequency.value=13;lg.gain.value=.05;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+2.4);
+    l.connect(lg).connect(g.gain);s.connect(f).connect(g).connect(master);s.start(t);l.start(t);s.stop(t+2.5);l.stop(t+2.5);},
+  land(){tone(110,30,.45,.4);burst(.4,'lowpass',800,140,.35);tone(80,30,.3,.15,.38);burst(.25,'lowpass',500,120,.12,.38);}};
 const EVSFX=[['BURNOUT','burnout'],['APOGEE','apogee'],['RECOVERY_DEVICE_DEPLOYMENT','eject'],['GROUND_HIT','land']];
 // called every frame
 function sndTick(){if(!AC||!pts.length)return;
   const on=sOff||sndOn(),vol=(+$('vol').value||0)/100,t=snT(),spd=sSpd||+$('spd').value||1;
-  master.gain.setTargetAtTime(on?vol:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
+  master.gain.setTargetAtTime(on?vol*.5:0,t,.05);if(!sOff&&playing&&AC.state==='suspended')AC.resume();
   while(sIdx>0&&pts[sIdx].t>T)sIdx--;while(sIdx<pts.length-2&&pts[sIdx+1].t<=T)sIdx++;
   const a=pts[sIdx],b=pts[Math.min(sIdx+1,pts.length-1)],k=b.t>a.t?sClamp((T-a.t)/(b.t-a.t)):0,
     th=a.th+(b.th-a.th)*k,sp=a.sp+(b.sp-a.sp)*k,h=a.h+(b.h-a.h)*k,adv=T-sPrev,normal=adv>0&&adv<=.12*spd+.05&&(playing||T>=tEnd),burn=th>1;
@@ -52,9 +54,9 @@ function sndTick(){if(!AC||!pts.length)return;
   sBurn=burn&&(normal||playing||T>pts[0].t+.05);sPrev=T;
 // continuous levels
   const eng=playing&&burn?Math.pow(sClamp(th/(maxThr||1)),.7):0,dens=Math.exp(-Math.max(0,h)/7000),
-    wnd=playing?Math.pow(sClamp(sp/120),1.6)*dens*.55:0,rate=Math.min(1.6,Math.max(.6,Math.pow(spd,.35))),tc=.07;
-  SN.gRum.gain.setTargetAtTime(.9*eng,t,tc);SN.lp.frequency.setTargetAtTime(90+eng*280,t,tc);
-  SN.gRoar.gain.setTargetAtTime(.5*eng,t,tc);SN.bp.frequency.setTargetAtTime(500+eng*1600,t,tc);SN.lfoG.gain.setTargetAtTime(.14*eng,t,tc);
+    wnd=playing?Math.pow(sClamp(sp/120),1.6)*dens*.3:0,rate=Math.min(1.6,Math.max(.6,Math.pow(spd,.35))),tc=.07;
+  SN.gRum.gain.setTargetAtTime(.45*eng,t,tc);SN.lp.frequency.setTargetAtTime(90+eng*280,t,tc);
+  SN.gRoar.gain.setTargetAtTime(.25*eng,t,tc);SN.bp.frequency.setTargetAtTime(500+eng*1600,t,tc);SN.lfoG.gain.setTargetAtTime(.07*eng,t,tc);
   SN.gWind.gain.setTargetAtTime(wnd,t,.15);SN.wbp.frequency.setTargetAtTime(250+Math.min(sp,300)*7,t,.15);
   SN.rum.playbackRate.setTargetAtTime(rate,t,.1);SN.roar.playbackRate.setTargetAtTime(rate,t,.1);SN.wind.playbackRate.setTargetAtTime(rate,t,.1);}
 // audio track for video export

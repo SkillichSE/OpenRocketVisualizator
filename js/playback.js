@@ -3,11 +3,12 @@ const phase=()=>{if(!playing&&T<=pts[0].t+.001)return 'STANDBY';const dep=ev.REC
   if(T>=ev.APOGEE)return 'DESCENT';if(ev.BURNOUT!==undefined&&T>=ev.BURNOUT)return 'COASTING';return maxThr>1?'ENGINE BURN':'ASCENT';};
 // descent pose: canopy axis and swing, rocket hanging under it, topple and canopy collapse after touchdown
 const cl01=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),nlerp=(d,t,f)=>{d.lerp(t,f);if(d.lengthSq()<1e-6)d.copy(t);return d.normalize();};
+const upClamp=v=>{if(v.y<.35){v.y=.35;v.normalize();}return v;};
 function descent(pos,dir,vel,sc){const L=modelLen*sc,dep=ev.RECOVERY_DEVICE_DEPLOYMENT,ld=Math.max(0,T-ev.GROUND_HIT),tau=dep!==undefined?T-dep:-1,has=tau>=0,
     r={P:pos.clone(),D:dir.clone(),chute:has,tau,cl:0,axis:UP.clone(),A:null},D=r.D,landAx=landDir.clone().multiplyScalar(.98).addScaledVector(UP,.12).normalize();
-  if(has){const sp=vel.length(),w=cl01(sp/30),ax=UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize(),
+  if(has){const sp=vel.length(),w=cl01(sp/30)*ease(cl01(tau/.8)),ax=upClamp(UP.clone().multiplyScalar(1-.5*w).addScaledVector(vel,-.9*w/(sp||1)).normalize()),
       e1=new THREE.Vector3().crossVectors(ax,Math.abs(ax.y)>.9?new THREE.Vector3(1,0,0):UP).normalize(),e2=new THREE.Vector3().crossVectors(ax,e1),A0=.2*Math.exp(-tau/9)+.05;
-    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();
+    ax.addScaledVector(e1,A0*Math.sin(1.35*tau+.7)).addScaledVector(e2,.8*A0*Math.sin(1.1*tau+2.1)).normalize();upClamp(ax);
     const cl=ld>0?ease(cl01((ld-.25)/3)):0;if(cl>0)nlerp(ax,landAx,cl);r.cl=cl;r.axis=ax;
     const hb=ease(cl01((tau-.35)/1.6)),hang=ax.clone().addScaledVector(e1,.35*Math.sin(.9*tau)).normalize();nlerp(D,hang,hb);}
   if(ld>0){const f=cl01(ld/1.1),g=f*f,fin=landDir.clone().multiplyScalar(.998).addScaledVector(UP,.05).normalize();nlerp(D,fin,g);
@@ -21,10 +22,16 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
   const ds=descent(pos0,dir0,vel0,sc),pos=ds.P,dir=ds.D;
   rocket.position.copy(pos);rocket.quaternion.setFromUnitVectors(UP,dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP,roll));rocket.scale.setScalar(sc);
 // flame size
-  const fl=maxThr>0?th/maxThr:0;flame.visible=th>1;if(flame.visible){const h=modelLen*1.5*fl*(.7+.6*Math.random()),w=bodyR*(1+.12*Math.random());
-    fOut.scale.set(w*1.25,h,w*1.25);fMid.scale.set(w*.85,h*.78,w*.85);fIn.scale.set(w*.45,h*.5,w*.45);flame.rotation.set((Math.random()-.5)*.08,0,(Math.random()-.5)*.08);
-    diam.forEach((m,i)=>{m.position.y=-h*(.2+i*.19);const q=w*(.55-.1*i)*(.7+.5*Math.random());m.scale.set(q,q*1.7,q);m.visible=fl>.25;m.material.opacity=.5+.5*Math.random();});
-    const gs2=bodyR*16*fl+bodyR*4;flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.15;flameGlow.material.opacity=.35+.3*Math.random();}
+  const fl=maxThr>0?th/maxThr:0,on=th>1;if(on&&!flWas)flOn=T;flWas=on;flame.visible=on;
+  if(on){const ign=T<flOn?1:Math.min(1,(T-flOn)/.3),fz=(.82+.12*Math.sin(T*53)*Math.sin(T*17)+.2*Math.random())*(.35+.65*ign),
+      h=modelLen*1.25*(.35+.65*fl)*fz*(1+.5*(1-ign)*0),w=bodyR*(1+.15*Math.random())*(1+.6*(1-ign)*(1-ign));
+    fOut.scale.set(w*1.3,h*1.1,w*1.3);fMid.scale.set(w*.9,h*.8,w*.9);fIn.scale.set(w*.5,h*.45,w*.5);
+    fOut.material.opacity=.35+.2*Math.random();fMid.material.opacity=.6+.25*Math.random();fIn.material.color.setRGB(1,.9+.1*Math.random(),.6+.25*ign);
+    flame.rotation.set((Math.random()-.5)*.1,0,(Math.random()-.5)*.1);
+    diam.forEach((m,i)=>{m.position.y=-h*(.18+i*.17);const q=w*(.5-.09*i)*(.7+.5*Math.random());m.scale.set(q,q*1.8,q);m.visible=fl>.3&&ign>.6;m.material.opacity=.4+.5*Math.random();});
+    const gs2=bodyR*(16*fl+4)*(1+1.2*(1-ign));flameGlow.scale.set(gs2,gs2,1);flameGlow.position.y=-h*.12;flameGlow.material.opacity=Math.min(1,.4+.3*Math.random()+.5*(1-ign));
+    flameLight.position.y=-h*.25;flameLight.distance=modelLen*sc*9;flameLight.intensity=(.9+.5*Math.random())*(.4+.6*fl)*(1+1.5*(1-ign));}
+  else flameLight.intensity=0;
 // smoke: dense, billowing, lingering; hot near the nozzle
   const sm=Math.max(modelLen*sc*.35,2);smoke.forEach(s=>{const age=T-s.t,vis=age>=0&&age<s.L;s.sp.visible=vis;if(vis){const q=Math.sqrt(age),sp=s.k===3?1.5:.55;
     s.sp.position.set(s.v.x+s.dx*sm*q*sp*.5,s.v.y+s.dy*sm*q*.3+sm*age*(s.k===3?.01:.05),s.v.z+s.dz*sm*q*sp*.5);
@@ -43,7 +50,7 @@ function update(){let i=0;while(i<pts.length-2&&pts[i+1].t<=T)i++;
 // follow camera
   if($('cam').value==='follow'){const dl=pos.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);}
 // onboard camera pose
-  const mode=$('cview').value,L=modelLen,ref=Math.abs(dir.y)>.99?new THREE.Vector3(0,0,1):UP.clone(),r0=new THREE.Vector3().crossVectors(dir,ref).normalize(),u0=new THREE.Vector3().crossVectors(r0,dir).normalize(),rr=$('stab').checked?0:roll,right=r0.clone().applyAxisAngle(dir,rr),upv=u0.clone().applyAxisAngle(dir,rr);
+  const mode=$('cview').value,L=modelLen,qb=$('stab').checked?new THREE.Quaternion().setFromUnitVectors(UP,dir):rocket.quaternion,right=new THREE.Vector3(1,0,0).applyQuaternion(qb),upv=new THREE.Vector3(0,0,1).applyQuaternion(qb);
   let at,look,up;if(mode==='fwd'||mode==='back'){at=pos.clone().addScaledVector(right,bodyR*1.7).addScaledVector(dir,L*.8);look=mode==='fwd'?dir.clone():dir.clone().negate();up=upv;}
   else if(mode==='side'){at=pos.clone().addScaledVector(right,bodyR+.01).addScaledVector(dir,L*.7);look=right.clone();up=dir.clone();}
   else{const sg=mode==='up'?1:-1;at=pos.clone().addScaledVector(dir,L*.28).addScaledVector(right,bodyR*1.6);
