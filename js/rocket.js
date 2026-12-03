@@ -97,4 +97,4 @@ function applyObj(){if(!objInfo)return;clearHolder();const {G,mn,mx,cen}=objInfo
   holder.scale.setScalar(f);modelLen=dimAx*f;bodyR=rawR>0?rawR*f:modelLen*.026;setFlame();autoScale();
   msg(`Model: length ${(modelLen*100).toFixed(0)} cm (${how}), nose ${sg>0?'+':'-'}${'XYZ'[ax]}${mtlInfo?', MTL colors':'. Tip: load the .mtl together with the .obj for exact colors'}`);}
 // pick model scale from flight size
-function autoScale(){if(keepSc)return;$('sc').value=Math.round(Math.min(500,Math.max(1,ext*.03/modelLen)));}
+function autoScale(){if(keepSc)return;const vm=pts.length?pts.reduce((m,p)=>Math.max(m,p.sp),0):0,byExt=ext*.03/modelLen,bySpd=vm>0?vm*.12/modelLen:byExt;$('sc').value=Math.round(Math.min(500,Math.max(1,Math.min(byExt,bySpd))));}
